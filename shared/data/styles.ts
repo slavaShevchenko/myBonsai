@@ -119,6 +119,14 @@ export function getStyleBySlug(slug: string): StyleData | undefined {
   return stylesData[slug.toLowerCase()]
 }
 
+export function getStyleSlugByTitle(title: string): string | undefined {
+  const normalizedTitle = title.trim().toLowerCase()
+  const style = Object.values(stylesData).find(
+    (s) => s.title.trim().toLowerCase() === normalizedTitle
+  )
+  return style?.slug
+}
+
 export function getAllStyles(): StyleData[] {
   return Object.values(stylesData)
 }

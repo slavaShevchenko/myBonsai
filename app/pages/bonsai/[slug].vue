@@ -52,7 +52,14 @@
           <div class="bonsai-detail__row">
             <div v-if="bonsai.style" class="bonsai-detail__section">
               <div class="bonsai-detail__label">Style:</div>
-              <div class="bonsai-detail__value">{{ bonsai.style }}</div>
+              <NuxtLink
+                v-if="styleSlug"
+                :to="`/bonsai/style/${styleSlug}`"
+                class="bonsai-detail__value bonsai-detail__value--link"
+              >
+                {{ bonsai.style }}
+              </NuxtLink>
+              <div v-else class="bonsai-detail__value">{{ bonsai.style }}</div>
             </div>
             <div v-if="bonsai.age" class="bonsai-detail__section">
               <div class="bonsai-detail__label">Age:</div>
@@ -101,6 +108,7 @@
 
 <script setup lang="ts">
 import { contentfulImageUrl } from '#shared/utils/contentful-image'
+import { getStyleSlugByTitle } from '#shared/data/styles'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Pagination, Navigation } from 'swiper/modules'
 import 'swiper/css'
@@ -119,6 +127,10 @@ if (error.value || !bonsai.value) {
 }
 
 route.meta.breadcrumbTitle = bonsai.value.title
+
+const styleSlug = computed(() =>
+  bonsai.value?.style ? getStyleSlugByTitle(bonsai.value.style) : undefined
+)
 
 const pageUrl = `${config.public.siteUrl}/bonsai/${slug}`
 const mainImage = bonsai.value.images[0]?.url
@@ -280,6 +292,17 @@ const popupImage = ref<string | null>(null)
   font-size: 16px;
   line-height: 1.4;
   flex: 1;
+}
+
+.bonsai-detail__value--link {
+  color: var(--link-color, #c46c64);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.bonsai-detail__value--link:hover {
+  color: var(--accent-color, #BC002D);
+  text-decoration: underline;
 }
 
 .bonsai-detail__section--price .bonsai-detail__label {

@@ -1,5 +1,7 @@
 <template>
   <div>
+    <StyleGuide />
+
     <div v-if="pending" class="page-loader">Loading...</div>
 
     <RichText v-else-if="page?.text" :document="page.text" />
