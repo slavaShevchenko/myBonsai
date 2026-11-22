@@ -17,4 +17,13 @@ export interface NormalizedBonsai {
   height?: number
   sold?: boolean
   updatedAt?: string
+  createdAt?: string
+}
+
+// «Бонсай в работе» — анонс на главной: своя страница у записи не появляется,
+// поэтому ни slug, ни цены/наличия здесь нет.
+export interface NormalizedBonsaiInProgress {
+  id: string
+  title: string
+  images: NormalizedImage[]
 }

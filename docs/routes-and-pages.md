@@ -6,7 +6,7 @@
 
 | URL | Файл | Источник данных | `<title>` (итог) | Статус при ошибке |
 |---|---|---|---|---|
-| `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (через `<StyleGuide>`) | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
+| `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
 | `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
 | `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
 | `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` | `{название дерева} \| My Bonsai` | 404 |
@@ -38,7 +38,9 @@ Vue-router ранжирует статический сегмент выше д�
 ## `/` — главная
 
 ```
+<BonsaiShowcase linked />              ← «Latest Additions»: 6 последних добавленных, кликабельные
 <StyleGuide />                         ← статический блок, 14 карточек стилей со счётчиками
+<BonsaiShowcase />                     ← «Bonsai in Progress»: 3 последних анонса, не кликабельные
 <div v-if="pending">Loading...</div>
 <RichText v-else-if="page?.text" />    ← контент из Contentful (mainPage.text)
 <div v-else>Content not found</div>
@@ -46,13 +48,27 @@ Vue-router ранжирует статический сегмент выше д�
 
 Особенности:
 
-- Блок стилей рендерится **до** CMS-контента и не зависит от его наличия.
-- `<StyleGuide>` сам вызывает `useBonsais()` с ключом `bonsais` — это тот же ключ, что и на
-  странице `/bonsai`, но на главной других потребителей нет, так что запрос ровно один.
+- Порядок блоков зафиксирован: витрина новинок — **первый** блок контентной части (крошки на
+  `/` не рендерятся), анонс «в работе» — между блоком стилей и CMS-текстом.
+- Все три верхних блока рендерятся **до** CMS-контента и не зависят от его наличия.
+- «Latest Additions»: `useBonsais()` → `filter(!sold)` → сортировка по `createdAt` по убыванию
+  → `slice(0, 6)`. Фильтр и сортировка живут в `computed` на странице, не в компоненте.
+  ⚠️ `sold` отсекается намеренно: на 22.11.2026 все семь самых свежих записей проданы, поэтому
+  без фильтра витрина состояла бы только из карточек с плашкой `SOLD`.
+- `useBonsais()` на главной вызывается **дважды** — страницей и `<StyleGuide>`. Ключ один
+  (`bonsais`), но в рамках одного SSR-прохода `useFetch` по ключу не дедуплицируется, поэтому
+  обработчик `/api/bonsais` отрабатывает два раза (это дёшево: вызов локальный, данные из
+  `defineCachedFunction`). На клиенте после гидратации запрос один.
+- «Bonsai in Progress» не может уронить страницу: пока типа `bonsaiInProgress` в Contentful нет,
+  `/api/bonsai-in-progress` отдаёт `200 {"items":[]}`, а секция не рендерится вовсе (пустой
+  `items` → `v-if` в `BonsaiShowcase`). Ошибка этого композабла намеренно **не** приводит
+  к `createError`.
+- Заголовки и лиды обоих блоков — захардкоженная SEO-копия в `index.vue`, а не контент из CMS.
 - `useOrganizationJsonld()` вызывается **без** контактов — Organization JSON-LD на главной
   содержит только `name`, `url`, `logo`, пустой `sameAs` и не содержит `contactPoint`.
 - H1 на странице отсутствует в коде: его должен принести rich-text из Contentful. Если
   редактор не поставил заголовок первого уровня — на главной нет H1 (открытый пункт аудита 3.11).
+  Два новых `<h2>` это не компенсируют: иерархия по-прежнему начинается со второго уровня.
 
 ## `/bonsai` — каталог
 

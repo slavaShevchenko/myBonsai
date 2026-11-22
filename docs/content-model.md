@@ -69,6 +69,36 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 `id.replace(/[_-]/g, ' ')`, то есть тег `evergreen` даст `evergreen`, тег `outdoor_tree` —
 `outdoor tree`. Человеко-читаемых названий тегов в проекте нет.
 
+### `bonsaiInProgress` — анонс «бонсай в работе»
+
+⚠️ **Этого типа в Contentful пока нет** — его нужно создать вручную (Delivery API read-only,
+создать тип кодом невозможно). Код написан ровно под следующую спеку:
+
+| Параметр | Значение |
+|---|---|
+| Content type id | `bonsaiInProgress` |
+| `title` | Text / Short text, обязательное, display field |
+| `images` | Media, **несколько файлов** (id именно `images`, как у `bonsais`) |
+
+Запрос: `getEntries({ content_type: 'bonsaiInProgress', limit: 3, order: ['-sys.createdAt'] })`
+— на главной показываются только три последних анонса.
+
+| Поле Contentful | Тип | → в `NormalizedBonsaiInProgress` | Обязательность |
+|---|---|---|---|
+| `fields.title` | Text | `title` (через `trim()`) | **да** — записи без `title` отфильтровываются |
+| `fields.images` | Media (массив) | `images: {id, url}[]` | нет (карточка отрендерится без фото) |
+| `sys.id` | — | `id` | — |
+
+Особенности:
+
+- **Слагов и страниц у таких записей нет.** Карточка не кликабельна, в sitemap не попадает,
+  `fetchBonsaiBySlug` про них ничего не знает.
+- `price`, `sold`, `style`, `age`, `height` не предусмотрены намеренно: это анонс, а не товар.
+- Пока типа нет, Contentful отвечает `400` на неизвестный `content_type`. Фетчер ловит ошибку
+  и возвращает `[]`, поэтому `/api/bonsai-in-progress` отдаёт `200 {"items":[]}`, а блок
+  на главной не рендерится вовсе. **Главная при этом не падает** — так задумано.
+- Записи нужно **публиковать**: черновики Delivery API не отдаёт.
+
 ### `mainPage` — контент главной страницы
 
 Запрос: `getEntries({ content_type: 'mainPage', limit: 1 })` — берётся первая запись.
@@ -256,6 +286,7 @@ contentfulImageUrl(url, { w: 1600, q: 80 })          // → ...jpg?w=1600&q=80&f
 | Место | Параметры | `loading` |
 |---|---|---|
 | `BonsaiCard.vue` | `w: 600, h: 450` | `lazy` |
+| `BonsaiShowcase.vue` (обе ветки) | `w: 600, h: 450` | `eager` для первой картинки блока, `lazy` для остальных |
 | `bonsai/[slug].vue` (слайдер) | `w: 1200, h: 900` | `eager` для первого слайда, `lazy` для остальных |
 | `gallery.vue` | `w: 900` | `lazy` |
 | `services.vue` | `w: 800, h: 533` | `lazy` |
@@ -273,6 +304,7 @@ contentfulImageUrl(url, { w: 1600, q: 80 })          // → ...jpg?w=1600&q=80&f
 | Контент | TTL | Как форсировать обновление |
 |---|---|---|
 | Деревья (`bonsais`) | 5 минут | перезапуск сервера / ожидание |
+| Анонсы «в работе» (`bonsaiInProgress`) | 5 минут | то же |
 | Главная, галерея, услуги, контакты | 15 минут | то же |
 
 Кэш `defineCachedFunction` живёт в процессе Nitro. На serverless-платформе (Vercel) каждый

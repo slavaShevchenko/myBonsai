@@ -1,6 +1,19 @@
 <template>
   <div>
+    <BonsaiShowcase
+      title="Latest Additions"
+      intro="Newly added bonsai trees for sale — each one photographed individually, so you see the exact specimen that will arrive. These trees are hand-cultivated over many years and grown for outdoor cultivation, so they overwinter well in Irish and European climates. Age, height, style and price in EUR are listed on every tree page, and each bonsai is one of a kind, sold only once. Delivery across Ireland and Europe."
+      :items="latestBonsais"
+      linked
+    />
+
     <StyleGuide />
+
+    <BonsaiShowcase
+      title="Bonsai in Progress"
+      intro="These bonsai are still in training — wired, pruned and repotted, not yet offered for sale. We publish them as an announcement so you can follow how a raw specimen develops into a finished bonsai over the seasons. Once a tree is ready it moves to the catalog with its style, age and price in EUR. Interested in one of them? Contact us by phone, email or social media and we will let you know as soon as it becomes available."
+      :items="inProgressBonsais"
+    />
 
     <div v-if="pending" class="page-loader">Loading...</div>
 
@@ -50,6 +63,21 @@ if (error.value) {
 }
 
 const page = computed(() => data.value?.page)
+
+// «Последние добавленные»: только доступные деревья, по дате создания записи.
+// useBonsais() с явным key — тот же payload, который использует StyleGuide.
+const { data: bonsaisData } = await useBonsais()
+const latestBonsais = computed(() =>
+  (bonsaisData.value?.items ?? [])
+    .filter((item) => !item.sold)
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .slice(0, 6)
+)
+
+// Анонс «бонсай в работе». Типа bonsaiInProgress в Contentful может ещё не быть —
+// тогда items пустой и блок не рендерится; ронять из-за этого главную нельзя.
+const { data: inProgressData } = await useBonsaiInProgress()
+const inProgressBonsais = computed(() => inProgressData.value?.items ?? [])
 </script>
 
 <style scoped>

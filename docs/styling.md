@@ -192,8 +192,8 @@ html, body {
 
 ### Карточки
 
-Единый визуальный паттерн, повторяющийся в `BonsaiCard`, `StyleGuide`, `gallery`,
-`services`, `contacts`, `bonsai-detail`:
+Единый визуальный паттерн, повторяющийся в `BonsaiCard`, `BonsaiShowcase`, `StyleGuide`,
+`gallery`, `services`, `contacts`, `bonsai-detail`:
 
 ```css
 background: var(--white-color);
@@ -308,7 +308,7 @@ scoped-стилях `BonsaiCatalog.vue` — используются оба, з�
 
 ## Swiper
 
-Подключается **локально** в двух страницах, не глобально:
+Подключается **локально** в двух страницах и одном компоненте, не глобально:
 
 ```ts
 import { Swiper, SwiperSlide } from 'swiper/vue'
@@ -318,13 +318,17 @@ import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 ```
 
-Оба использования идентичны по настройкам: `:modules="[Pagination, Navigation]"`,
-`:slides-per-view="1"`, `:navigation="true"`, `:pagination="{ clickable: true }"`.
+Оба использования на страницах (`bonsai/[slug].vue`, `gallery.vue`) идентичны по настройкам:
+`:modules="[Pagination, Navigation]"`, `:slides-per-view="1"`, `:navigation="true"`,
+`:pagination="{ clickable: true }"`.
+
+`product/BonsaiShowcase.vue` берёт **только `Pagination`** (без `Navigation` и без
+`swiper/css/navigation`): слайдер живёт в узкой карточке витрины, стрелки там не помещаются.
 
 Цвет стрелок и буллетов переопределяется на `--accent-color` через `:deep()`.
 
 Такой подход держит ~150 КБ Swiper вне бандла страниц каталога. Дублирование импортов в
-двух файлах осознанно: Swiper плохо поддаётся реэкспорту с сохранением tree-shaking
+трёх файлах осознанно: Swiper плохо поддаётся реэкспорту с сохранением tree-shaking
 (пункт аудита 1.5 признан незначительным).
 
 ## Соглашения по CSS

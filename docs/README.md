@@ -33,13 +33,13 @@ server/utils/*.ts     fetch + нормализация + defineCachedFunction (5
 server/api/*.get.ts   тонкие HTTP-обработчики
       │  (useFetch с явным key → SSR payload)
       ▼
-app/composables/*.ts  useBonsais, useBonsai, useGallery, useServices, useContacts, useMainPage
+app/composables/*.ts  useBonsais, useBonsai, useBonsaiInProgress, useGallery, useServices, useContacts, useMainPage
       │
       ▼
 app/pages/*.vue       useHead (SEO) + логика страницы
       │
       ▼
-app/components/*.vue  BonsaiCatalog / BonsaiCard / SelectFilter / RichText / ImageLightbox …
+app/components/*.vue  BonsaiCatalog / BonsaiCard / BonsaiShowcase / SelectFilter / RichText / ImageLightbox …
 ```
 
 Общий код клиента и сервера — в `shared/` (алиас `#shared`): данные стилей, типы, slugify,

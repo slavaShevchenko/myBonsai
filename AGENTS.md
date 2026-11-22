@@ -54,7 +54,7 @@ Then smoke-test the built server (routes, sitemap, robots) — see
   already guarantees unique names), `vue/no-multiple-template-root` (a vue2-only rule),
   `@typescript-eslint/no-explicit-any` (downgraded to `warn` — the remaining `any`s sit on
   the Contentful boundary).
-- The remaining warnings are **known and accepted**: ~17 `no-explicit-any` plus one
+- The remaining warnings are **known and accepted**: ~19 `no-explicit-any` plus one
   `vue/no-v-html` for Contentful rich text. New warnings should be fixed, not added.
 - `nuxt typecheck` uses the generated tsconfigs, which enable `strict` **and
   `noUncheckedIndexedAccess`**. That means `arr[0]` is `T | undefined` — index access needs
@@ -108,7 +108,9 @@ docs/           Project documentation (Russian)
 - **Every `useFetch` wrapper sets an explicit `key`.** This is what makes the homepage's
   `<StyleGuide>` and the catalog page share one payload instead of fetching twice. Keep it.
 - **Never nest a link inside `BonsaiCard`.** Its root element is already a `<NuxtLink>`;
-  adding an inner `<a>`/`<NuxtLink>` produces invalid HTML.
+  adding an inner `<a>`/`<NuxtLink>` produces invalid HTML. Same for `BonsaiShowcase` in its
+  `linked` variant — that is why the linked card shows a single image and no Swiper
+  (slider controls inside an `<a>` break the markup and steal the click).
 - **Slugs are computed, not stored.** `slugify(title)` + `makeUniqueSlug(title, id, used)` —
   on a collision the tree gets the **last 4 characters of its own `sys.id`**: `larix`,
   `larix-QEGg`, `larix-lx9V`. Renaming a tree in Contentful **changes its URL** and breaks
@@ -187,6 +189,19 @@ Detail: [`docs/seo.md`](docs/seo.md).
   `computed`, so style→style navigation does not remount the page.
 - Facet counts in `useBonsaiFilters` deliberately ignore their own filter's current value
   (standard faceted search). On a style page all 14 styles are listed, with empty ones `disabled`.
+- The homepage has two `<BonsaiShowcase>` blocks: **Latest Additions** (6 newest *available*
+  trees, `linked`) before `<StyleGuide>`, and **Bonsai in Progress** (3 newest
+  `bonsaiInProgress` entries, not clickable, Swiper with all photos) between `<StyleGuide>` and
+  the CMS rich text. Keep that order.
+- **The `bonsaiInProgress` content type does not exist in Contentful yet** — it has to be
+  created by hand in the CMS UI (`title` Text + `images` Media, several files). Until then the
+  fetcher swallows Contentful's 400 and returns `[]`, `/api/bonsai-in-progress` answers
+  `200 {"items":[]}` and the section renders nothing (`v-if` on empty `items`). That is
+  intentional: a missing announcement must never 500 the homepage. Do not "fix" the empty catch.
+- `Latest Additions` filters out `sold` trees on purpose — as of 22.11.2026 the seven newest
+  entries are all sold, so an unfiltered block would show six SOLD cards. It sorts by
+  `createdAt` (added to `NormalizedBonsai`), not `updatedAt`: editing a price must not make a
+  tree look new.
 - `ImageLightbox` closes on Esc and returns focus, but has **no Tab focus trap**.
 - `NavigationIcon.vue` hardcodes `fill="#BC002D"` — it does **not** follow `--accent-color`.
 - Content containers need `position: relative; z-index: 2`, otherwise they render *under* the

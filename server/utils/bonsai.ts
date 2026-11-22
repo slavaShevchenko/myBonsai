@@ -31,6 +31,9 @@ function normalizeBonsai(entry: any, includes: RawImage[]): Omit<NormalizedBonsa
     height: fields.height,
     sold: fields.sold ?? false,
     updatedAt: entry.sys.updatedAt,
+    // Блок «последние добавленные» сортируется по дате создания, а не по updatedAt:
+    // правка описания или цены не должна делать дерево «новинкой».
+    createdAt: entry.sys.createdAt,
   }
 }
 

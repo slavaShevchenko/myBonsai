@@ -17,6 +17,7 @@ app/components/
 ├── product/
 │   ├── BonsaiCard.vue      карточка дерева
 │   ├── BonsaiCatalog.vue   фильтры + сетка карточек
+│   ├── BonsaiShowcase.vue  универсальная витрина (новинки / анонс «в работе»)
 │   └── SelectFilter.vue    кастомный выпадающий список
 └── svg/
     └── NavigationIcon.vue  декоративная SVG-иконка бонсай
@@ -276,6 +277,59 @@ app/components/
 
 Заголовок — `<h3>`, что предполагает наличие `<h1>`/`<h2>` выше по странице (на `/bonsai`
 это `<h1 class="page-title">`).
+
+---
+
+## `product/BonsaiShowcase.vue`
+
+Универсальная витрина: секция с заголовком, лидом и сеткой карточек. Добавлена для двух блоков
+главной, но к ним не привязана.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `items` | `ShowcaseItem[]` | `{ id, title, slug?, images }` — минимум, нужный обоим источникам |
+| `title` | `string?` | `<h2 class="showcase__heading">`; без prop'а заголовка нет |
+| `intro` | `string?` | лид-абзац под заголовком |
+| `linked` | `boolean?` | кликабельные карточки-ссылки (по умолчанию `false`) |
+
+`ShowcaseItem` — локальный интерфейс компонента, не экспортируется. `NormalizedBonsai`
+подходит ему структурно (`slug` есть), `NormalizedBonsaiInProgress` — тоже (`slug`
+опционален и отсутствует).
+
+**Поведение**
+
+- `items.length === 0` → секция **не рендерится вовсе** (`v-if` на `<section>`). Именно поэтому
+  блок «Bonsai in Progress» не оставляет дыру, пока в Contentful нет ни одной записи.
+- `linked` → карточка это `<NuxtLink :to="/bonsai/{slug}">` с **одним** фото.
+  🚫 Слайдера в этом варианте нет намеренно: интерактивный элемент внутри ссылки ломает HTML
+  и перехватывает клик — тот же запрет, что и для `BonsaiCard`.
+- без `linked` → `<article class="showcase__card showcase__card--static">`, **не кликабельный**,
+  со Swiper по всем фото записи (модуль только `Pagination`; стрелок нет — на узкой карточке
+  им тесно). Hover-подъём у такой карточки отключён, чтобы она не притворялась ссылкой.
+- Изображения: `contentfulImageUrl(url, { w: 600, h: 450 })`, `object-fit: contain`, `alt` =
+  `title`. Первая картинка блока — `loading="eager"`, остальные `lazy` (приём из
+  `bonsai/[slug].vue`): витрина новинок стоит первым блоком контентной части главной.
+
+**Сетка:** 3 колонки → 2 (≤1199px) → 1 (≤559px), `gap: 24px` — брейкпоинты те же, что у
+`StyleGuide`. Контейнеру заданы `position: relative; z-index: 2`, иначе блок уезжает под
+декоративные `decor-icon.svg` из `layouts/default.vue`.
+
+**Заголовки:** `<h2>` у секции и `<h3>` у карточек, поэтому блок предполагает `<h1>` выше.
+На главной `<h1>` приносит rich-text из Contentful (открытый пункт аудита 3.11).
+
+**Использование на главной** (`app/pages/index.vue`):
+
+```html
+<BonsaiShowcase title="Latest Additions" intro="…" :items="latestBonsais" linked />
+<StyleGuide />
+<BonsaiShowcase title="Bonsai in Progress" intro="…" :items="inProgressBonsais" />
+```
+
+`latestBonsais` — 6 последних по `createdAt` деревьев **без флага `sold`** (сортировка
+в `computed` на странице), `inProgressBonsais` — 3 последних записи `bonsaiInProgress`.
+Тексты заголовков и лидов захардкожены в `index.vue` — это SEO-копия, а не контент из CMS.
 
 ---
 

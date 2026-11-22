@@ -115,7 +115,7 @@ PORT=3112 node .output/server/index.mjs > /tmp/mb.log 2>&1 & SRV=$!
 sleep 6
 
 # Статусы маршрутов
-for p in / /bonsai /bonsai/style/moyogi /bonsai/style/nope /services /gallery /contacts /llms.txt; do
+for p in / /bonsai /bonsai/style/moyogi /bonsai/style/nope /services /gallery /contacts /api/bonsai-in-progress /llms.txt; do
   printf "%-28s %s\n" "$p" "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3112$p")"
 done
 
@@ -140,6 +140,7 @@ kill $SRV
 /llms.txt                    200
 /favicon.svg                 200
 /api/nonexistent             404
+/api/bonsai-in-progress      200  {"items":[]}   ← пока типа нет в CMS, пустой список — норма
 /robots.txt                  200
 /sitemap.xml                 404   (ожидаемо — sitemap переименован)
 /main-sitemap.xml            200

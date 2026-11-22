@@ -42,6 +42,7 @@ Contentful напрямую и не получает токены.
 | Файл | Content type | Кэш (`maxAge`) | Что возвращает |
 |---|---|---|---|
 | `bonsai.ts` | `bonsais` | 300 с (5 мин) | `NormalizedBonsai[]` + `fetchBonsaiBySlug(slug)` |
+| `bonsai-in-progress.ts` | `bonsaiInProgress` | 300 с (5 мин) | `NormalizedBonsaiInProgress[]` — 3 последних записи |
 | `page.ts` | `mainPage` | 900 с (15 мин) | `{ id, text } \| null` |
 | `gallery.ts` | `gallery` | 900 с | `{ id, images[], description? }[]` |
 | `services.ts` | `services` | 900 с | `{ id, title, description, price?, imageUrl? }[]` |
@@ -66,6 +67,7 @@ Contentful напрямую и не получает токены.
 |---|---|---|---|
 | `GET /api/bonsais` | `bonsais.get.ts` | `{ items: NormalizedBonsai[] }` | — |
 | `GET /api/bonsais/:slug` | `bonsais/[slug].get.ts` | `{ success: true, item }` | `400` без slug, `404` если не найдено |
+| `GET /api/bonsai-in-progress` | `bonsai-in-progress.get.ts` | `{ items: NormalizedBonsaiInProgress[] }` | — (сбой → пустой список) |
 | `GET /api/main-page` | `main-page.get.ts` | `{ page: {id,text} \| null }` | — |
 | `GET /api/gallery` | `gallery.get.ts` | `{ items }` | — |
 | `GET /api/services` | `services.get.ts` | `{ items }` | — |
@@ -75,7 +77,9 @@ Contentful напрямую и не получает токены.
 Форма ответов **не унифицирована**: списковые отдают просто `{ items }`, а детальный —
 `{ success: true, item }`. Исторически списковые ещё и возвращали `{ success: false, error }`
 при сбое Contentful, но это убрали; сейчас ошибка Contentful на списках превратится в
-исключение Nitro (500), а не в «пустой список».
+исключение Nitro (500), а не в «пустой список». Единственное исключение —
+`/api/bonsai-in-progress`: там сбой (в том числе отсутствующий в CMS тип `bonsaiInProgress`)
+сознательно превращается в пустой список, чтобы анонс не мог уронить главную.
 
 ### 3. `app/composables/` — клиентский доступ к API
 
@@ -85,14 +89,19 @@ Contentful напрямую и не получает токены.
 |---|---|---|
 | `useBonsais()` | `/api/bonsais` | `bonsais` |
 | `useBonsai(slug)` | `/api/bonsais/:slug` | `bonsai-${slug}`, `watch: false` |
+| `useBonsaiInProgress()` | `/api/bonsai-in-progress` | `bonsai-in-progress` |
 | `useMainPage()` | `/api/main-page` | `main-page` |
 | `useGallery()` | `/api/gallery` | `gallery` |
 | `useServices()` | `/api/services` | `services` |
 | `useContacts()` | `/api/contacts` | `contacts` |
 
-Явный ключ означает, что два компонента на одной странице, вызвавшие `useBonsais()`,
-получат **один** payload и один запрос. Именно так `<StyleGuide>` на главной и страница
-`/bonsai` не дублируют загрузку каталога.
+Явный ключ означает, что **на клиенте** два компонента, вызвавшие `useBonsais()`, берут данные
+из одного payload и не делают повторный запрос — так страница `/bonsai` и `<StyleGuide>`
+на главной не дублируют загрузку каталога. В рамках одного SSR-прохода дедупликации по ключу
+**нет** (дефолтный `getCachedData` смотрит в `nuxtApp.static.data`, а не в `payload.data`),
+поэтому на главной обработчик `/api/bonsais` отрабатывает дважды: один вызов делает сама
+страница (блок «Latest Additions»), второй — `<StyleGuide>` (счётчики стилей). Это дёшево:
+запрос локальный, а данные приходят из `defineCachedFunction`.
 
 Отдельно стоят два композабла, не связанных с API:
 
@@ -113,7 +122,7 @@ Contentful напрямую и не получает токены.
 | Файл | Назначение | Кто использует |
 |---|---|---|
 | `data/styles.ts` | 14 стилей бонсай + SEO-тексты + `allStylesData` + хелперы | сервер (sitemap), страницы, `StyleGuide`, `Breadcrumb` |
-| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai` | сервер и клиент |
+| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedBonsaiInProgress` | сервер и клиент |
 | `types/filter.ts` | `FilterItem { id, label, count }` | `useBonsaiFilters`, `SelectFilter`, `BonsaiCatalog` |
 | `utils/slugify.ts` | `slugify()`, `makeUniqueSlug()` | только сервер (`bonsai.ts`) |
 | `utils/contentful-image.ts` | `contentfulImageUrl()` — параметры Contentful Images API | только клиент (компоненты, страницы) |
