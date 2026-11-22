@@ -289,28 +289,36 @@ app/components/
 
 | Prop | Тип | Назначение |
 |---|---|---|
-| `items` | `ShowcaseItem[]` | `{ id, title, slug?, images }` — минимум, нужный обоим источникам |
+| `items` | `NormalizedBonsai[] \| NormalizedBonsaiInProgress[]` | данные обоих источников; какая ветка рендерится, определяет `linked` |
 | `title` | `string?` | `<h2 class="showcase__heading">`; без prop'а заголовка нет |
 | `intro` | `string?` | лид-абзац под заголовком |
-| `linked` | `boolean?` | кликабельные карточки-ссылки (по умолчанию `false`) |
+| `linked` | `boolean?` | полные карточки каталога со ссылкой (по умолчанию `false`) |
 
-`ShowcaseItem` — локальный интерфейс компонента, не экспортируется. `NormalizedBonsai`
-подходит ему структурно (`slug` есть), `NormalizedBonsaiInProgress` — тоже (`slug`
-опционален и отсутствует).
+Юнион разбирается на два `computed` — `linkedItems` (`NormalizedBonsai[]`) и `staticItems`
+(`NormalizedBonsaiInProgress[]`), один из них всегда пуст. Так в шаблоне нет приведений типов,
+а `BonsaiCard` получает ровно тот тип, который объявлен в его props.
 
 **Поведение**
 
 - `items.length === 0` → секция **не рендерится вовсе** (`v-if` на `<section>`). Именно поэтому
   блок «Bonsai in Progress» не оставляет дыру, пока в Contentful нет ни одной записи.
-- `linked` → карточка это `<NuxtLink :to="/bonsai/{slug}">` с **одним** фото.
-  🚫 Слайдера в этом варианте нет намеренно: интерактивный элемент внутри ссылки ломает HTML
-  и перехватывает клик — тот же запрет, что и для `BonsaiCard`.
-- без `linked` → `<article class="showcase__card showcase__card--static">`, **не кликабельный**,
-  со Swiper по всем фото записи (модуль только `Pagination`; стрелок нет — на узкой карточке
-  им тесно). Hover-подъём у такой карточки отключён, чтобы она не притворялась ссылкой.
-- Изображения: `contentfulImageUrl(url, { w: 600, h: 450 })`, `object-fit: contain`, `alt` =
-  `title`. Первая картинка блока — `loading="eager"`, остальные `lazy` (приём из
-  `bonsai/[slug].vue`): витрина новинок стоит первым блоком контентной части главной.
+- `linked` → `<BonsaiCard :bonsai="item">`: **обычная карточка каталога** — фото, название,
+  Style / Age / Height, цена, плашка SOLD и ссылка на `/bonsai/{slug}`. Собственная разметка
+  карточки из витрины убрана, чтобы новинки выглядели ровно как в каталоге и не разъезжались
+  с ним при правках `BonsaiCard`.
+  🚫 Слайдера в этом варианте нет намеренно: корень `BonsaiCard` уже `<NuxtLink>`,
+  интерактивный элемент внутри ссылки ломает HTML и перехватывает клик.
+- без `linked` → `<article class="showcase__card">`, **не кликабельный**, со Swiper по всем
+  фото записи. Конфигурация та же, что в `gallery.vue`: `:modules="[Pagination, Navigation]"`,
+  `:navigation="true"`, `:pagination="{ clickable: true }"`, стрелки и буллеты покрашены
+  в `--accent-color` через `:deep()`. Hover-подъёма у карточки нет — она не ссылка.
+- Изображения: в анонсе `contentfulImageUrl(url, { w: 900, h: 1200 })` — как в галерее
+  (`w: 900`), плюс ограничение по высоте под вертикальные кадры; в linked-ветке размер
+  задаёт сам `BonsaiCard` (`w: 600, h: 450`). `object-fit: contain`, `alt` = `title`,
+  `loading="lazy"` везде (блоки ниже сгиба; LCP главной — картинка в `Header.vue`).
+- Бокс под фото анонса — `aspect-ratio: 3 / 4`: анонсы снимают на телефон вертикально
+  (в живой записи кадр 961×1280), а в прежнем боксе 4/3 такое фото с `object-fit: contain`
+  занимало меньше половины ширины карточки.
 
 **Сетка:** 3 колонки → 2 (≤1199px) → 1 (≤559px), `gap: 24px` — брейкпоинты те же, что у
 `StyleGuide`. Контейнеру заданы `position: relative; z-index: 2`, иначе блок уезжает под

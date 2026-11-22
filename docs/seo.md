@@ -288,7 +288,7 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 
 | Откуда | Куда | Как |
 |---|---|---|
-| `<BonsaiShowcase linked>` на главной | 6 последних доступных `/bonsai/{slug}` | витрина «Latest Additions», первым блоком контентной части |
+| `<BonsaiShowcase linked>` на главной | 6 последних доступных `/bonsai/{slug}` | витрина «Latest Additions» первым блоком контентной части; ссылки даёт `BonsaiCard` |
 | `<StyleGuide>` на главной | все 14 `/bonsai/style/{slug}` | сетка карточек со счётчиками |
 | `/bonsai/:slug` | страница стиля этого дерева | ссылка в строке «Style:» (только если стиль распознан) |
 | `Breadcrumb` на всех страницах | `/` и `/bonsai` | крошки |
@@ -305,10 +305,12 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 ## Изображения и SEO
 
 - Все изображения из CMS выводятся с `alt`: на карточке и в слайдере — `bonsai.title`,
-  в галерее — `item.description` или `Bonsai gallery image {n}`, в услугах — `service.title`.
+  в галерее — `item.description` или `Bonsai gallery image {n}`, в услугах — `service.title`,
+  в анонсе «Bonsai in Progress» — `title` записи.
 - Декоративные изображения (`decor-icon.svg` в layout) имеют пустой `alt` и `aria-hidden="true"`.
-- `loading="lazy"` проставлен везде, кроме первого слайда на карточке дерева и первой
-  картинки витрины `BonsaiShowcase` на главной (там `eager` — блоки выше сгиба).
+- `loading="lazy"` проставлен везде, кроме первого слайда на карточке дерева (там `eager`).
+  Обе витрины `BonsaiShowcase` на главной — целиком `lazy`: LCP главной даёт картинка
+  в `Header.vue`, а блоки новинок и анонса стоят ниже сгиба.
 - В sitemap изображения деревьев передаются отдельными `<image:image>` с `title` — это
   даёт шанс на попадание в Google Images.
 - `<img>` в `Header.vue` не имеет атрибутов `width`/`height`, но сдвиг макета ограничен:

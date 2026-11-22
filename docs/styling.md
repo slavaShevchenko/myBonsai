@@ -318,12 +318,13 @@ import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 ```
 
-Оба использования на страницах (`bonsai/[slug].vue`, `gallery.vue`) идентичны по настройкам:
-`:modules="[Pagination, Navigation]"`, `:slides-per-view="1"`, `:navigation="true"`,
-`:pagination="{ clickable: true }"`.
+Все три использования (`bonsai/[slug].vue`, `gallery.vue`, `product/BonsaiShowcase.vue`)
+идентичны по настройкам: `:modules="[Pagination, Navigation]"`, `:slides-per-view="1"`,
+`:navigation="true"`, `:pagination="{ clickable: true }"`.
 
-`product/BonsaiShowcase.vue` берёт **только `Pagination`** (без `Navigation` и без
-`swiper/css/navigation`): слайдер живёт в узкой карточке витрины, стрелки там не помещаются.
+В витрине анонсов слайпер намеренно скопирован с галерейного — со стрелками и буллетами.
+Бокс под фото там `aspect-ratio: 3 / 4`: анонсы снимают на телефон вертикально, и в боксе
+4/3 кадр 961×1280 с `object-fit: contain` занимал меньше половины ширины карточки.
 
 Цвет стрелок и буллетов переопределяется на `--accent-color` через `:deep()`.
 

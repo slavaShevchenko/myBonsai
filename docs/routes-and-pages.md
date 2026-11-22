@@ -38,9 +38,10 @@ Vue-router ранжирует статический сегмент выше д�
 ## `/` — главная
 
 ```
-<BonsaiShowcase linked />              ← «Latest Additions»: 6 последних добавленных, кликабельные
+<BonsaiShowcase linked />              ← «Latest Additions»: 6 последних доступных, полные BonsaiCard
 <StyleGuide />                         ← статический блок, 14 карточек стилей со счётчиками
-<BonsaiShowcase />                     ← «Bonsai in Progress»: 3 последних анонса, не кликабельные
+<BonsaiShowcase />                     ← «Bonsai in Progress»: 3 последних анонса, не кликабельные,
+                                          слайдер со стрелками как в галерее
 <div v-if="pending">Loading...</div>
 <RichText v-else-if="page?.text" />    ← контент из Contentful (mainPage.text)
 <div v-else>Content not found</div>
@@ -53,16 +54,19 @@ Vue-router ранжирует статический сегмент выше д�
 - Все три верхних блока рендерятся **до** CMS-контента и не зависят от его наличия.
 - «Latest Additions»: `useBonsais()` → `filter(!sold)` → сортировка по `createdAt` по убыванию
   → `slice(0, 6)`. Фильтр и сортировка живут в `computed` на странице, не в компоненте.
+  Карточки — обычные `<BonsaiCard>` (фото, название, Style / Age / Height, цена, SOLD),
+  витрина свою разметку карточки не дублирует.
   ⚠️ `sold` отсекается намеренно: на 22.11.2026 все семь самых свежих записей проданы, поэтому
   без фильтра витрина состояла бы только из карточек с плашкой `SOLD`.
 - `useBonsais()` на главной вызывается **дважды** — страницей и `<StyleGuide>`. Ключ один
   (`bonsais`), но в рамках одного SSR-прохода `useFetch` по ключу не дедуплицируется, поэтому
   обработчик `/api/bonsais` отрабатывает два раза (это дёшево: вызов локальный, данные из
   `defineCachedFunction`). На клиенте после гидратации запрос один.
-- «Bonsai in Progress» не может уронить страницу: пока типа `bonsaiInProgress` в Contentful нет,
-  `/api/bonsai-in-progress` отдаёт `200 {"items":[]}`, а секция не рендерится вовсе (пустой
-  `items` → `v-if` в `BonsaiShowcase`). Ошибка этого композабла намеренно **не** приводит
-  к `createError`.
+- «Bonsai in Progress» не может уронить страницу: фетчер ловит **любую** ошибку Contentful
+  и возвращает `[]`, `/api/bonsai-in-progress` всегда отдаёт `200`, а при пустом `items` секция
+  не рендерится вовсе (`v-if` в `BonsaiShowcase`). Ошибка этого композабла намеренно **не**
+  приводит к `createError`. Тип `bonsaiInProgress` создан в CMS вручную 22.11.2026,
+  на 23.11.2026 опубликована одна запись.
 - Заголовки и лиды обоих блоков — захардкоженная SEO-копия в `index.vue`, а не контент из CMS.
 - `useOrganizationJsonld()` вызывается **без** контактов — Organization JSON-LD на главной
   содержит только `name`, `url`, `logo`, пустой `sameAs` и не содержит `contactPoint`.

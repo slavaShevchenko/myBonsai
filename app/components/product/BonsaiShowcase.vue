@@ -4,73 +4,65 @@
     <p v-if="intro" class="showcase__intro">{{ intro }}</p>
 
     <div class="showcase__grid">
-      <template v-for="(item, index) in items" :key="item.id">
-        <!-- linked: карточка ведёт на страницу дерева. Ссылка внутри ссылки недопустима,
-             поэтому в этом варианте одно фото и никакой интерактивности кроме самой карточки. -->
-        <NuxtLink
-          v-if="linked"
-          :to="`/bonsai/${item.slug}`"
-          class="showcase__card"
-        >
-          <div class="showcase__media">
-            <img
-              :src="contentfulImageUrl(item.images[0]?.url ?? '', { w: 600, h: 450 })"
-              :alt="item.title"
-              :loading="index === 0 ? 'eager' : 'lazy'"
-            >
-          </div>
-          <h3 class="showcase__name">{{ item.title }}</h3>
-        </NuxtLink>
+      <!-- linked: обычные карточки каталога — с ценой, стилем, возрастом, высотой и плашкой SOLD.
+           Корень BonsaiCard уже <NuxtLink>, поэтому вложенных ссылок здесь быть не должно. -->
+      <BonsaiCard
+        v-for="item in linkedItems"
+        :key="item.id"
+        :bonsai="item"
+      />
 
-        <!-- некликабельный анонс: своей страницы у записи нет, зато показываем все фото -->
-        <article v-else class="showcase__card showcase__card--static">
-          <div class="showcase__media">
-            <Swiper
-              v-if="item.images.length"
-              :modules="[Pagination]"
-              :slides-per-view="1"
-              :pagination="{ clickable: true }"
-              class="showcase__slider"
-            >
-              <SwiperSlide v-for="img in item.images" :key="img.id">
-                <img
-                  :src="contentfulImageUrl(img.url, { w: 600, h: 450 })"
-                  :alt="item.title"
-                  :loading="index === 0 ? 'eager' : 'lazy'"
-                >
-              </SwiperSlide>
-            </Swiper>
-          </div>
-          <h3 class="showcase__name">{{ item.title }}</h3>
-        </article>
-      </template>
+      <!-- некликабельный анонс: своей страницы у записи нет, зато показываем все фото -->
+      <article
+        v-for="item in staticItems"
+        :key="item.id"
+        class="showcase__card"
+      >
+        <div class="showcase__media">
+          <Swiper
+            v-if="item.images.length"
+            :modules="[Pagination, Navigation]"
+            :slides-per-view="1"
+            :navigation="true"
+            :pagination="{ clickable: true }"
+            class="showcase__slider"
+          >
+            <SwiperSlide v-for="img in item.images" :key="img.id">
+              <img
+                :src="contentfulImageUrl(img.url, { w: 900, h: 1200 })"
+                :alt="item.title"
+                loading="lazy"
+              >
+            </SwiperSlide>
+          </Swiper>
+        </div>
+        <h3 class="showcase__name">{{ item.title }}</h3>
+      </article>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import type { NormalizedImage } from '#shared/types/contentful'
+import type { NormalizedBonsai, NormalizedBonsaiInProgress } from '#shared/types/contentful'
 import { contentfulImageUrl } from '#shared/utils/contentful-image'
 import { Swiper, SwiperSlide } from 'swiper/vue'
-import { Pagination } from 'swiper/modules'
+import { Pagination, Navigation } from 'swiper/modules'
 import 'swiper/css'
+import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 
-// Минимальная форма, которой достаточно обоим источникам: и NormalizedBonsai (есть slug),
-// и NormalizedBonsaiInProgress (slug'а нет — карточка не кликабельна).
-interface ShowcaseItem {
-  id: string
-  title: string
-  slug?: string
-  images: NormalizedImage[]
-}
-
-defineProps<{
-  items: ShowcaseItem[]
+const props = defineProps<{
+  items: NormalizedBonsai[] | NormalizedBonsaiInProgress[]
   title?: string
   intro?: string
   linked?: boolean
 }>()
+
+// Один компонент на два источника данных: дереву нужен полный NormalizedBonsai (BonsaiCard
+// рендерит цену/стиль/возраст), анонсу — только title и images. Разведение по двум computed
+// убирает из шаблона приведения типов.
+const linkedItems = computed(() => (props.linked ? props.items as NormalizedBonsai[] : []))
+const staticItems = computed(() => (props.linked ? [] : props.items as NormalizedBonsaiInProgress[]))
 </script>
 
 <style scoped>
@@ -113,27 +105,15 @@ defineProps<{
   border-radius: var(--border-radius-16, 16px);
   overflow: hidden;
   box-shadow: 0 2px 10px var(--shadow-light, rgba(0, 0, 0, 0.1));
-  color: inherit;
-  text-decoration: none;
-  transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.showcase__card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-/* некликабельная карточка не должна притворяться ссылкой */
-.showcase__card--static:hover {
-  transform: none;
-  box-shadow: 0 2px 10px var(--shadow-light, rgba(0, 0, 0, 0.1));
-}
-
+/* Пропорции под портретное фото: анонсы снимают на телефон вертикально, а в боксе 4/3
+   такой кадр с object-fit: contain занимал меньше половины ширины карточки. */
 .showcase__media {
   display: flex;
   justify-content: center;
   align-items: center;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 4;
   padding: 16px 16px 0;
   overflow: hidden;
 }
@@ -148,6 +128,7 @@ defineProps<{
 .showcase__slider {
   width: 100%;
   height: 100%;
+  padding-bottom: 24px;
   user-select: none;
 }
 
@@ -157,6 +138,11 @@ defineProps<{
   margin: 0;
   padding: 16px;
   color: var(--primary-color, #111813);
+}
+
+.showcase :deep(.swiper-button-next),
+.showcase :deep(.swiper-button-prev) {
+  color: var(--accent-color, #BC002D);
 }
 
 .showcase :deep(.swiper-pagination-bullet) {

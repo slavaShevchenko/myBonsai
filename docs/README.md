@@ -64,7 +64,7 @@ curl'ом (см. [`operations.md`](operations.md)).
 
 ## Проверенные факты (сборка от 22.11.2026)
 
-- `npm run lint` → `0 errors, 18 warnings`; `npm run typecheck` → чисто, exit 0.
+- `npm run lint` → `0 errors, 20 warnings`; `npm run typecheck` → чисто, exit 0.
 - `npm run build` завершается успешно, объём `.output` ≈ 24.2 MB.
 - Все маршруты отдают ожидаемые коды: `/`, `/bonsai`, `/bonsai/style/moyogi`, `/services`,
   `/gallery`, `/contacts`, `/llms.txt` → **200**; `/bonsai/style/nope` и любой неизвестный

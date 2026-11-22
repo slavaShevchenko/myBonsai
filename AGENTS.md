@@ -108,9 +108,9 @@ docs/           Project documentation (Russian)
 - **Every `useFetch` wrapper sets an explicit `key`.** This is what makes the homepage's
   `<StyleGuide>` and the catalog page share one payload instead of fetching twice. Keep it.
 - **Never nest a link inside `BonsaiCard`.** Its root element is already a `<NuxtLink>`;
-  adding an inner `<a>`/`<NuxtLink>` produces invalid HTML. Same for `BonsaiShowcase` in its
-  `linked` variant — that is why the linked card shows a single image and no Swiper
-  (slider controls inside an `<a>` break the markup and steal the click).
+  adding an inner `<a>`/`<NuxtLink>` produces invalid HTML. `BonsaiShowcase` in its `linked`
+  variant renders `BonsaiCard`s and inherits the same rule — that is why there is no Swiper
+  in that branch (slider controls inside an `<a>` break the markup and steal the click).
 - **Slugs are computed, not stored.** `slugify(title)` + `makeUniqueSlug(title, id, used)` —
   on a collision the tree gets the **last 4 characters of its own `sys.id`**: `larix`,
   `larix-QEGg`, `larix-lx9V`. Renaming a tree in Contentful **changes its URL** and breaks
@@ -190,13 +190,16 @@ Detail: [`docs/seo.md`](docs/seo.md).
 - Facet counts in `useBonsaiFilters` deliberately ignore their own filter's current value
   (standard faceted search). On a style page all 14 styles are listed, with empty ones `disabled`.
 - The homepage has two `<BonsaiShowcase>` blocks: **Latest Additions** (6 newest *available*
-  trees, `linked`) before `<StyleGuide>`, and **Bonsai in Progress** (3 newest
-  `bonsaiInProgress` entries, not clickable, Swiper with all photos) between `<StyleGuide>` and
-  the CMS rich text. Keep that order.
-- **The `bonsaiInProgress` content type does not exist in Contentful yet** — it has to be
-  created by hand in the CMS UI (`title` Text + `images` Media, several files). Until then the
-  fetcher swallows Contentful's 400 and returns `[]`, `/api/bonsai-in-progress` answers
-  `200 {"items":[]}` and the section renders nothing (`v-if` on empty `items`). That is
+  trees, `linked` → renders full `BonsaiCard`s, price and specs included) before `<StyleGuide>`,
+  and **Bonsai in Progress** (3 newest `bonsaiInProgress` entries, not clickable, gallery-style
+  Swiper with arrows over all photos, media box `aspect-ratio: 3 / 4` for phone portraits)
+  between `<StyleGuide>` and the CMS rich text. Keep that order. Do not re-simplify the linked
+  card — it must look exactly like the catalog one.
+- **The `bonsaiInProgress` content type was created by hand in the CMS UI on 22.11.2026**
+  (`title` Text, display field + `images` Media, several files). Any *new* content type has to be
+  created the same way — the Delivery API is read-only. The fetcher still swallows **every**
+  Contentful error and returns `[]`, so `/api/bonsai-in-progress` always answers `200` and the
+  section renders nothing while no entry is published (`v-if` on empty `items`). That is
   intentional: a missing announcement must never 500 the homepage. Do not "fix" the empty catch.
 - `Latest Additions` filters out `sold` trees on purpose — as of 22.11.2026 the seven newest
   entries are all sold, so an unfiltered block would show six SOLD cards. It sorts by

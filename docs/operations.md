@@ -140,7 +140,7 @@ kill $SRV
 /llms.txt                    200
 /favicon.svg                 200
 /api/nonexistent             404
-/api/bonsai-in-progress      200  {"items":[]}   ← пока типа нет в CMS, пустой список — норма
+/api/bonsai-in-progress      200  {"items":[…]}  ← записи типа bonsaiInProgress (на 23.11.2026 одна)
 /robots.txt                  200
 /sitemap.xml                 404   (ожидаемо — sitemap переименован)
 /main-sitemap.xml            200
@@ -158,6 +158,11 @@ sitemap URL count: 51      (32 дерева + 14 стилей + 5 статиче
 
 Количество деревьев в CMS меняется, поэтому сверять нужно не абсолютное число, а структуру:
 `<loc>` = деревья + 14 стилей + 5 статических страниц, и `/sitemap.xml` обязан отдавать 404.
+
+То же с `/api/bonsai-in-progress`: элементов столько, сколько **опубликованных** записей типа
+`bonsaiInProgress` (не больше трёх — `limit: 3`). Ответ `200 {"items":[]}` тоже норма —
+фетчер глотает любую ошибку Contentful, а блок на главной при пустом списке не рендерится.
+Анонсы не попадают в sitemap, на число `<loc>` они не влияют.
 
 ```
 <title> дерева:   Abies Nordmanniana | My Bonsai
