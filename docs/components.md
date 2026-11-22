@@ -1,0 +1,329 @@
+# Справочник компонентов
+
+Компоненты лежат в `app/components/` и автоимпортируются с `pathPrefix: false`, то есть
+путь `product/BonsaiCard.vue` даёт имя `<BonsaiCard>`. Имена файлов должны быть уникальны
+во всех подкаталогах.
+
+```
+app/components/
+├── Breadcrumb.vue          хлебные крошки + BreadcrumbList JSON-LD
+├── Footer.vue              копирайт
+├── Header.vue              шапка-баннер со статичным изображением
+├── ImageLightbox.vue       полноэкранный просмотр изображения
+├── Loading.vue             полноэкранный оверлей загрузки
+├── Navigation.vue          главное меню
+├── RichText.vue            рендер rich-text из Contentful
+├── StyleGuide.vue          блок 14 стилей на главной
+├── product/
+│   ├── BonsaiCard.vue      карточка дерева
+│   ├── BonsaiCatalog.vue   фильтры + сетка карточек
+│   └── SelectFilter.vue    кастомный выпадающий список
+└── svg/
+    └── NavigationIcon.vue  декоративная SVG-иконка бонсай
+```
+
+---
+
+## `Breadcrumb.vue`
+
+Хлебные крошки, полностью выводятся из `route.path`. Собственных props не имеет.
+
+Логика построения `items`:
+
+| Путь | Крошки |
+|---|---|
+| `/` | `[]` — компонент ничего не рендерит (`v-if="items.length"`) |
+| `/bonsai` | Home / Bonsai Collection |
+| `/bonsai/style/moyogi` | Home / Bonsai → `/bonsai` / Moyogi |
+| `/bonsai/abies-nordmanniana` | Home / Bonsai → `/bonsai` / `route.meta.breadcrumbTitle` (fallback — slug) |
+| `/services`, `/gallery`, `/contacts` | Home / Services (Gallery, Contacts) |
+| другое | `[]` |
+
+Название стиля подтягивается через `getStyleBySlug()`; название дерева — из
+`route.meta.breadcrumbTitle`.
+
+⚠️ **Критично: meta должна быть заполнена до рендера layout.** В `layouts/default.vue`
+компонент `<Breadcrumb />` стоит **до** `<slot />`, поэтому его `computed` отрабатывает
+раньше setup'а страницы. Присваивание `route.meta.breadcrumbTitle` в `setup` страницы
+для SSR опаздывает, и в HTML (то, что читает Google) уходит fallback — сырой slug.
+Именно так было до 22.11.2026 (N13).
+
+Сейчас meta заполняет **inline middleware** в `definePageMeta` страницы
+`bonsai/[slug].vue` — middleware выполняется на этапе резолва маршрута, до рендера.
+Любая новая страница с динамической крошкой обязана делать так же.
+
+Проверено на собранном сервере: `/bonsai/abies-nordmanniana` даёт
+`Home / Bonsai / Abies Nordmanniana` и в визуальной разметке, и в JSON-LD.
+
+Последний элемент всегда рендерится `<span>` (текущая страница), остальные — `<NuxtLink>`.
+
+Компонент также генерирует **BreadcrumbList JSON-LD** и добавляет его через `useHead`.
+Позиция 1 — всегда Home; `item` (URL) проставляется только для непоследних элементов,
+как того требует Schema.org.
+
+Семантика корректна: `<nav aria-label="Breadcrumb">` + `<ol>`.
+
+⚠️ `useHead` вызывается с `breadcrumbJsonLd.value`, а не с геттером — значение вычисляется
+один раз при setup. Для крошек это безопасно (они известны сразу), но паттерн отличается от
+`useJsonld()`.
+
+---
+
+## `Header.vue`
+
+Статичный баннер, данных из CMS не использует.
+
+```html
+<picture>
+  <source media="(max-width: 767px)"  srcset="/header-mobile.webp" />
+  <source media="(max-width: 1679px)" srcset="/header-tablet.webp" />
+  <source                             srcset="/header-desktop.webp" />
+  <img src="/header-desktop.webp" alt="my bonsai" />
+</picture>
+<div class="header_text">My Bonsai</div>
+```
+
+Высота: 400 px → 300 px (≤1679) → 200 px (≤767). Размер текста: 128 → 80 → 64 px.
+Текст набран шрифтом `misaki` с `-webkit-text-stroke` (чёрная обводка) — это единственный
+поставщик японской эстетики в шапке.
+
+Изображения лежат в `public/` и **не** обрабатываются ни Contentful Images API, ни
+`@nuxt/image`; у `<img>` нет `width`/`height`, что даёт сдвиг макета (CLS) до загрузки.
+
+---
+
+## `Navigation.vue`
+
+Главное меню: Home · Bonsai · Services · Gallery · Contacts, по бокам — две декоративные
+`<NavigationIcon :size="48">`.
+
+Активный пункт подсвечивается через CSS-селектор `:has(.router-link-active)` на обёртке,
+которая же рисует анимированное подчёркивание. Для пункта Bonsai добавлен **ручной**
+`computed isActiveBonsai` (`path === '/bonsai' || path.startsWith('/bonsai/')`) и класс
+привязывается явно — это дублирует встроенное поведение `NuxtLink`, но нужно потому, что
+`/bonsai` должен считаться активным и на вложенных страницах.
+
+На мобильном (≤767) меню становится вертикальной колонкой, а иконки абсолютно
+позиционируются по краям.
+
+Семантика: обёртки — `<div>`, элемента `<nav>` и списков нет (открытый пункт аудита 2.8).
+
+---
+
+## `Footer.vue`
+
+Одна строка `Copyright © {текущий год} My Bonsai` со ссылкой на `https://my-bonsai.eu`.
+Год вычисляется как `new Date().getFullYear()` в setup — то есть фиксируется на момент SSR.
+Ссылка абсолютная, не использует `siteUrl` из конфига.
+
+---
+
+## `Loading.vue`
+
+Полноэкранный оверлей: `position: fixed`, `100dvw × 100dvh`, `z-index: 999`, белый фон.
+Внутри — вращающаяся `NavigationIcon :size="80"` (анимация `spin`, 3 с линейно) и слово
+`loading` шрифтом `misaki` размером 64 px.
+
+Собственной логики нет — показывается из `layouts/default.vue` по `isLoading` из Pinia-стора,
+обёрнут в `<Transition name="fade" mode="out-in">`.
+
+---
+
+## `ImageLightbox.vue`
+
+Полноэкранный просмотр изображения. Используется в `bonsai/[slug].vue` и `gallery.vue`.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `modelValue` | `string \| null` | URL изображения; `null` = закрыто |
+| `alt` | `string?` | alt для увеличенного изображения |
+| `ariaLabel` | `string?` | `aria-label` диалога |
+
+**Emits:** `update:modelValue` (`string | null`).
+
+**Поведение**
+
+- Рендерится только при непустом `modelValue` (`v-if`) — в DOM закрытого лайтбокса нет.
+- `role="dialog"`, `aria-modal="true"`.
+- Закрытие: клик по подложке (`@click.self`), кнопка `×`, клавиша **Esc**.
+- При открытии: запоминается `document.activeElement`, фокус переводится на кнопку закрытия,
+  `document.body.style.overflow = 'hidden'` (блокировка скролла).
+- При закрытии: скролл разблокируется, фокус возвращается на триггер.
+- `onUnmounted` на всякий случай сбрасывает `overflow` у `body`.
+
+**Ограничение:** полноценного focus trap нет — клавиша Tab уводит фокус за пределы диалога
+(открытый пункт аудита 5.1). Esc работает только пока фокус внутри диалога, что обеспечено
+автопереводом фокуса на кнопку закрытия.
+
+Изображение показывается по **исходному** URL (`modelValue`), без
+`contentfulImageUrl()` — то есть в лайтбокс уходит полноразмерный оригинал из Contentful.
+Это намеренно (нужно максимальное качество), но стоит помнить про вес.
+
+---
+
+## `RichText.vue`
+
+Рендер rich-text документа из Contentful в HTML.
+
+**Props:** `document: any` — значение `fields.text` записи `mainPage`.
+
+Используется `documentToHtmlString` из `@contentful/rich-text-html-renderer` и результат
+вставляется через **`v-html`**. Кастомные рендереры:
+
+- `BLOCKS.EMBEDDED_ASSET` → `<img src alt loading="lazy" decoding="async">`, URL пропускается
+  через `contentfulImageUrl(..., { w: 1600, q: 80 })`, значения экранируются `escapeAttr()`.
+- `INLINES.HYPERLINK` → `<a href target="_blank" rel="noopener">`; URL проверяется
+  `isSafeUrl()` (разрешены `http:`, `https:`, `mailto:`, `tel:`), текст экранируется
+  `escapeHtml()`. При небезопасном протоколе выводится только текст.
+
+Вспомогательные функции `escapeAttr`, `escapeHtml`, `isSafeUrl` объявлены локально в
+компоненте.
+
+**Остаточный риск XSS:** `v-html` по-прежнему используется, а экранирование применено только
+в двух кастомных рендерерах. Остальные узлы полагаются на внутреннее экранирование SDK.
+Библиотека-санитайзер (DOMPurify и т.п.) в проект не добавлена — пункт аудита 7.1 закрыт
+частично. Контент приходит из доверенной CMS с ограниченным кругом редакторов, но при
+компрометации аккаунта редактора защита не сработает.
+
+Стили задаются через `:deep()` для `img`, `p`, `h1–h3`, `blockquote`, `ul/ol`, `li`.
+Контейнер ограничен по ширине 1200 px и поднят над декоративными картинками (`z-index: 2`).
+
+---
+
+## `StyleGuide.vue`
+
+Блок на главной странице: заголовок, вступление и сетка из 14 карточек стилей.
+Существует прежде всего ради **внутренних ссылок** на страницы стилей — без них Google
+плохо их обнаруживает.
+
+Карточка = `<NuxtLink to="/bonsai/style/{slug}">` с заголовком, коротким описанием,
+счётчиком «N tree(s) available» и «View →».
+
+Данные:
+
+- Список стилей — `getAllStyles()` из `shared/data/styles.ts`.
+- Счётчик — самостоятельный подсчёт по `useBonsais()`:
+  `bonsai.style.trim().toLowerCase() === style.title.trim().toLowerCase()`.
+- Короткое описание — **локальный объект `descriptions` внутри функции
+  `getShortDescription(slug)`**. Это второй источник текстов про стили, которого нет в
+  `styles.ts`. При добавлении 15-го стиля править нужно оба файла.
+- Карточки сортируются по убыванию счётчика, поэтому стили без деревьев уезжают в конец.
+
+Сетка: 4 → 3 (≤1199) → 2 (≤767) → 1 (≤559) колонок.
+
+⚠️ Компонент делает `await useBonsais()` внутри себя. На главной это единственный вызов,
+но компонент становится «дорогим»: если вставлять его на другую страницу, он потянет
+загрузку всего каталога (ключ `bonsais` спасёт от дубля, только если на странице уже есть
+такой же вызов).
+
+---
+
+## `product/BonsaiCatalog.vue`
+
+Презентационная обёртка «фильтры + сетка карточек». Никакой логики фильтрации внутри —
+всё приходит сверху из `useBonsaiFilters`.
+
+**Props**
+
+| Prop | Тип |
+|---|---|
+| `pending` | `boolean` |
+| `filteredBonsais` | `NormalizedBonsai[]` |
+| `availableTags` | `FilterItem[]` |
+| `availableStyles` | `FilterItem[]` |
+| `availabilityOptions` | `FilterItem[]` |
+| `selectedTagId` | `string \| null` |
+| `selectedStyleId` | `string \| null` |
+| `selectedAvailability` | `string \| null` |
+| `emptyMessage` | `string?` |
+
+**Emits:** `update:selectedTagId`, `update:selectedStyleId`, `update:selectedAvailability`.
+
+Используется через `v-model:selected-tag-id` и т.п.
+
+Состояния рендера: `pending` → «Loading...»; есть результаты → сетка `<BonsaiCard>`;
+пусто → текст `emptyMessage`.
+
+Сетка: 5 → 4 (≤1679) → 3 (≤1299) → 2 (≤991) → 1 (≤767) колонок, `gap: 24px`.
+На мобильном блок фильтров переключается с `flex` на `block`.
+
+Компонент появился в результате рефакторинга (коммит `0e7f7dd component for catalog`) и
+устранил ~100 строк дублирования между `/bonsai` и `/bonsai/style/:slug`.
+
+---
+
+## `product/BonsaiCard.vue`
+
+Карточка дерева в сетке каталога.
+
+**Props:** `bonsai: NormalizedBonsai`.
+
+**Корневой элемент — `<NuxtLink :to="/bonsai/{slug}">`.** Вся карточка кликабельна.
+🚫 **Внутрь нельзя добавлять другие ссылки** — вложенные `<a>` ломают HTML. Если нужна
+вторая ссылка (например, на страницу стиля), карточку придётся перестраивать: убирать
+ссылку с корня и вешать её на заголовок/изображение.
+
+Состав: изображение (`w: 600, h: 450`, `loading="lazy"`, `object-fit: contain`), плашка
+`SOLD` поверх изображения, заголовок `<h3>`, блок спецификаций (Style / Age / Height —
+показываются только при наличии значения), цена.
+
+Цена у проданного дерева зачёркивается и окрашивается в `--text-sold`.
+
+Изображение рендерится только если `bonsai.images.length` — дерево без фото покажет
+карточку без картинки, без заглушки.
+
+Заголовок — `<h3>`, что предполагает наличие `<h1>`/`<h2>` выше по странице (на `/bonsai`
+это `<h1 class="page-title">`).
+
+---
+
+## `product/SelectFilter.vue`
+
+Кастомный выпадающий список для фильтров.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `items` | `FilterItem[]` | опции `{ id, label, count }` |
+| `modelValue` | `string \| null` | выбранный id; `null` = «все» |
+| `allLabel` | `string?` | текст первой опции и текст триггера при пустом выборе (default `'All'`) |
+| `label` | `string?` | подпись над триггером |
+
+**Emits:** `update:modelValue` (`string | null`).
+
+**Поведение**
+
+- Триггер — `<button>` с `:aria-expanded`. При непустом выборе подсвечивается акцентным цветом.
+- Первым пунктом всегда идёт «All» (`select(null)`).
+- Опции с `count === 0` получают `disabled` + класс `--disabled`, **кроме** уже выбранной —
+  иначе текущий фильтр нельзя было бы увидеть.
+- Справа у каждой опции — бейдж с количеством.
+- Закрытие: клик по опции, клик вне компонента (`document.addEventListener('click', ...)`,
+  снимается в `onBeforeUnmount`).
+- Выпадающий список ограничен по высоте 300 px со скроллом, анимируется `Transition name="dropdown"`.
+
+**Чего нет:** `role="listbox"` / `role="option"`, `aria-activedescendant`, навигации стрелками,
+Home/End (открытый пункт аудита 5.2). Клавиатурой список недоступен, кроме Tab + Enter
+по кнопкам.
+
+---
+
+## `svg/NavigationIcon.vue`
+
+Декоративная SVG-иконка бонсай (264.32 × 264.32 viewBox, ~19 path'ов).
+
+**Props:** `size: string | number = 48` → применяется к `width` и `height` в пикселях.
+
+⚠️ Цвет **жёстко зашит**: и атрибут `fill="#BC002D"`, и `style="fill:#BC002D;"` на каждом
+`<path>`. Смена токена `--accent-color` на иконку не повлияет. Прозрачность регулируется
+снаружи через CSS (например, `.main__header svg { opacity: .2 }`).
+
+Где используется: `Navigation` (48 px ×2), заголовки страниц `main__header` (48 px),
+`contacts.vue` (40 px), `error.vue` (48 px), `Loading` (80 px).
+
+Раньше иконка дважды вставлялась инлайном в layout как фоновое украшение (800 px); сейчас
+для этого используется растровый `public/decor-icon.svg` через обычный `<img>` с
+`loading="lazy"` и `aria-hidden="true"`.

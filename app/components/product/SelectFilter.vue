@@ -1,12 +1,12 @@
 <template>
-  <div class="select-filter" ref="selectRef">
+  <div ref="selectRef" class="select-filter">
     <label v-if="label" class="select-label-text">{{ label }}</label>
     <button
       type="button"
       class="select-trigger"
       :class="{ 'select-trigger--active': modelValue !== null }"
-      @click="isOpen = !isOpen"
       :aria-expanded="isOpen"
+      @click="isOpen = !isOpen"
     >
       <span class="select-label">{{ currentLabel }}</span>
       <svg class="select-arrow" :class="{ 'select-arrow--open': isOpen }" viewBox="0 0 12 12" fill="none">

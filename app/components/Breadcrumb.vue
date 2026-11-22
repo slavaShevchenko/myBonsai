@@ -32,6 +32,13 @@ interface BreadcrumbItem {
   to?: string
 }
 
+interface BreadcrumbListElement {
+  '@type': 'ListItem'
+  position: number
+  name: string
+  item?: string
+}
+
 const staticPages: Record<string, string> = {
   services: 'Services',
   gallery: 'Gallery',
@@ -83,7 +90,7 @@ const breadcrumbJsonLd = computed(() => {
   if (!items.value.length) return null
 
   const baseUrl = config.public.siteUrl
-  const listElements = [
+  const listElements: BreadcrumbListElement[] = [
     {
       '@type': 'ListItem',
       position: 1,
@@ -94,7 +101,7 @@ const breadcrumbJsonLd = computed(() => {
 
   items.value.forEach((item, index) => {
     const position = index + 2
-    const listItem: any = {
+    const listItem: BreadcrumbListElement = {
       '@type': 'ListItem',
       position,
       name: item.label,

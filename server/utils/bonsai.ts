@@ -17,7 +17,10 @@ function normalizeBonsai(entry: any, includes: RawImage[]): Omit<NormalizedBonsa
 
   return {
     id: entry.sys.id,
-    title: fields.title ?? '',
+    // trim обязателен: в CMS есть заголовки с пробелом в конце ("Larix "), которые
+    // попадают в <title>, OG-теги и sitemap. На slug это не влияет — slugify сам
+    // обрезает пробелы, — но без trim одна и та же порода выглядит по-разному.
+    title: (fields.title ?? '').trim(),
     images,
     description: fields.description,
     price: fields.price,
@@ -37,6 +40,14 @@ const fetchBonsaisRaw = async (): Promise<NormalizedBonsai[]> => {
   const response = await client.getEntries({
     content_type: 'bonsais',
     limit: 1000,
+    // Порядок выдачи определяет, какое из деревьев с одинаковым title получит чистый slug,
+    // а какое — с id-суффиксом. Без явного order Contentful его не гарантирует, то есть
+    // URL трети каталога могли бы поменяться в любой момент. sys.createdAt стабилен и
+    // уникален до миллисекунды (тай-брейков в данных нет — проверено).
+    // Синтаксис именно 'sys.createdAt' (или '-sys.createdAt' для убывания) — суффиксы
+    // '.asc'/'.desc' Contentful не понимает и отвечает 400 InvalidQuery.
+    // Значение — массив: SDK типизирует order как строки[], одиночную строку TS не принимает.
+    order: ['sys.createdAt'],
   })
 
   const includes = ((response as any).includes?.Asset ?? []) as RawImage[]

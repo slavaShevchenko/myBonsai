@@ -1,9 +1,9 @@
-export function useJsonld(jsonld: () => Record<string, any>) {
+export function useJsonld(jsonld: () => Record<string, unknown>) {
   useHead({
     script: [
       {
         type: 'application/ld+json',
-        children: () => JSON.stringify(jsonld()),
+        textContent: () => JSON.stringify(jsonld()),
       },
     ],
   })

@@ -1,0 +1,221 @@
+# Маршруты и страницы
+
+Все маршруты — файловые (`app/pages/`). Отдельного `router` конфига нет.
+
+## Сводная таблица
+
+| URL | Файл | Источник данных | `<title>` (итог) | Статус при ошибке |
+|---|---|---|---|---|
+| `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (через `<StyleGuide>`) | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
+| `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
+| `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
+| `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` | `{название дерева} \| My Bonsai` | 404 |
+| `/services` | `pages/services.vue` | `useServices()` | `Bonsai Care & Maintenance Services \| My Bonsai` | 500 |
+| `/gallery` | `pages/gallery.vue` | `useGallery()` | `Bonsai Gallery \| My Bonsai` | 500 |
+| `/contacts` | `pages/contacts.vue` | `useContacts()` | `Contact Bonsai Shop in Ireland \| My Bonsai` | 500 |
+| `/main-sitemap.xml` | модуль `@nuxtjs/sitemap` | `server/api/__sitemap__/urls.ts` | — | — |
+| `/robots.txt` | модуль `@nuxtjs/robots` | `public/_robots.txt` + sitemap | — | — |
+| `/llms.txt` | статика из `public/` | — | — | — |
+| любой другой | — | — | `Page not found \| My Bonsai` | **404** |
+
+`<title>` формируется через `titleTemplate: '%s | My Bonsai'` из `nuxt.config.ts`, поэтому
+страницы задают title **без** суффикса.
+
+Catch-all страницы (`[...slug].vue`) в проекте нет — Nuxt сам отдаёт 404-статус и рендерит
+`app/error.vue`. Это поведение добавлено намеренно (коммит `322d723 fix: return 404 status
+for unknown routes`).
+
+## Коллизия маршрутов `/bonsai/:slug` и `/bonsai/style/:slug`
+
+Vue-router ранжирует статический сегмент выше динамического, поэтому `/bonsai/style/moyogi`
+попадает именно на страницу стиля. Побочные эффекты:
+
+- `/bonsai/style` (без третьего сегмента) матчится как `/bonsai/:slug` со `slug = 'style'` →
+  запрос к API → **404**.
+- Дерево, чей вычисленный slug равен `style`, стало бы недостижимым. На практике невозможно
+  без названия дерева ровно «Style».
+
+## `/` — главная
+
+```
+<StyleGuide />                         ← статический блок, 14 карточек стилей со счётчиками
+<div v-if="pending">Loading...</div>
+<RichText v-else-if="page?.text" />    ← контент из Contentful (mainPage.text)
+<div v-else>Content not found</div>
+```
+
+Особенности:
+
+- Блок стилей рендерится **до** CMS-контента и не зависит от его наличия.
+- `<StyleGuide>` сам вызывает `useBonsais()` с ключом `bonsais` — это тот же ключ, что и на
+  странице `/bonsai`, но на главной других потребителей нет, так что запрос ровно один.
+- `useOrganizationJsonld()` вызывается **без** контактов — Organization JSON-LD на главной
+  содержит только `name`, `url`, `logo`, пустой `sameAs` и не содержит `contactPoint`.
+- H1 на странице отсутствует в коде: его должен принести rich-text из Contentful. Если
+  редактор не поставил заголовок первого уровня — на главной нет H1 (открытый пункт аудита 3.11).
+
+## `/bonsai` — каталог
+
+```
+<h1 class="page-title">Bonsai Collection</h1>
+<p class="catalog-description">{{ allStylesData.description }}</p>
+<BonsaiCatalog ... />
+```
+
+- Описание под H1 берётся из `allStylesData.description` (`shared/data/styles.ts`) — это
+  единственный SEO-текст на странице кроме мета-тегов.
+- Дополнительно вставляется `ItemList` JSON-LD: первые **50** элементов из
+  `filteredBonsais` (то есть из *отфильтрованного* списка — при применённых фильтрах
+  в разметке останется только отфильтрованное подмножество; `numberOfItems` тоже считается от него).
+- Ошибка загрузки каталога → `createError({ statusCode: 500 })`.
+
+### Фильтры каталога
+
+Вся логика — в `app/composables/useBonsaiFilters.ts`. Страница передаёт туда
+`allBonsais` и получает обратно состояние и производные списки.
+
+Три фильтра:
+
+| Фильтр | `allLabel` | Откуда берутся опции | Поле дерева |
+|---|---|---|---|
+| Type | `All Types` | уникальные `tags` всех деревьев | `tags: string[]` (Contentful tags) |
+| Style | `All Styles` | стили из данных **или** все 14 (на странице стиля) | `style` (строка) |
+| Availability | `All Bonsai` | фиксированные `available` / `sold` | `sold` (boolean) |
+
+**Фасетные счётчики.** Количество у каждой опции считается так, чтобы фильтр игнорировал
+собственное текущее значение, но учитывал остальные два:
+
+- `availableTags` — подмножество по `fixedStyle` + `selectedStyleId` + `selectedAvailability`;
+  список тегов при этом инициализируется **всеми** тегами всех деревьев, чтобы уже выбранный
+  тег не исчез из списка.
+- `availableStyles` — подмножество по `selectedTagId` + `selectedAvailability`
+  (`fixedStyle` намеренно **не** применяется, иначе на странице стиля все остальные стили
+  получили бы нули).
+- `availabilityOptions` — `baseSubset` = `fixedStyle` + `selectedStyleId` + `selectedTagId`.
+
+Сортировка опций — по убыванию количества.
+
+**На странице стиля** (`fixedStyle` задан) в фильтре Style показываются все 14 стилей,
+включая пустые; пустые получают `disabled` (кроме текущего выбранного). В обычном каталоге
+показываются только стили, реально встречающиеся в данных.
+
+**Смена стиля = навигация, а не фильтрация.** `watch(selectedStyleId)` вызывает `router.push`:
+
+- на `/bonsai`: выбор стиля → `/bonsai/style/{id}`;
+- на `/bonsai/style/x`: выбор другого стиля → `/bonsai/style/{y}`;
+  выбор «All Styles» (`null`) → `/bonsai`.
+
+Из-за этого страница стиля обязана читать slug реактивно:
+
+```ts
+const slug = computed(() => String(route.params.slug || '').toLowerCase())
+const styleData = computed(() => getStyleBySlug(slug.value))
+```
+
+иначе при переходе стиль→стиль компонент не пересоздаётся и данные зависают на старом стиле.
+`useBonsaiFilters` дополнительно синхронизирует `selectedStyleId` через `watch(fixedStyle)`.
+
+**Сортировка результата.** `filteredBonsais` — стабильная сортировка, при которой проданные
+(`sold === true`) уезжают в конец; относительный порядок внутри групп сохраняется.
+
+## `/bonsai/style/:slug` — страница стиля
+
+```
+<div class="style-header">
+  <h1>{{ styleData.title }} Bonsai</h1>
+  <p>{{ styleData.description }}</p>
+</div>
+<BonsaiCatalog ... :empty-message="`No ${styleData.title} bonsai found matching your filters`" />
+```
+
+Данные стиля берутся **из кода** (`getStyleBySlug`), а не из CMS. Неизвестный slug →
+`createError({ statusCode: 404 })` **до** какого-либо запроса к API.
+
+SEO-заголовок формируется хитро: `metaTitle` в `styles.ts` уже содержит `| My Bonsai`,
+а `titleTemplate` добавил бы его ещё раз, поэтому страница обрезает суффикс регуляркой:
+
+```ts
+(styleData.value?.metaTitle ?? '').replace(/\s*\|\s*My Bonsai$/, '')
+```
+
+`ItemList` JSON-LD на страницах стилей **не** генерируется (только на `/bonsai`).
+
+## `/bonsai/:slug` — карточка дерева
+
+Самая насыщенная страница. Структура:
+
+```
+<h1 class="main__header">{title} + <NavigationIcon :size="48"/></h1>
+<div class="bonsai-detail">
+  ├── Swiper (Pagination + Navigation), слайды = bonsai.images
+  │     клик по изображению → popupImage = img.url
+  │     плашка SOLD поверх, если bonsai.sold
+  └── инфоблок: Style (ссылка на страницу стиля, если стиль распознан), Age, Height,
+      Description, Price (зачёркнута, если продано), ссылка на YouTube-видео,
+      «← Back to catalog»
+</div>
+<ImageLightbox v-model="popupImage" />
+```
+
+Ключевые детали:
+
+- `slug` читается из `route.params.slug` **один раз** (`const`, не `computed`) — в отличие от
+  страницы стиля, переход дерево→дерево здесь не предусмотрен.
+- `useBonsai(slug)` вызван с `watch: false`, чтобы смена маршрута не провоцировала рефетч.
+- 404 бросается дважды: на уровне API (`bonsais/[slug].get.ts`) и на уровне страницы
+  (`if (error.value || !bonsai.value) throw createError({ statusCode: 404 })`).
+- **`definePageMeta({ middleware })` заполняет `to.meta.breadcrumbTitle`** — единственный
+  способ передать название в `<Breadcrumb>`, который строится только из `route.path`.
+  Именно middleware, а не setup: в `layouts/default.vue` компонент `<Breadcrumb />` стоит
+  **до** `<slot />`, поэтому его `computed` отрабатывает раньше setup'а страницы, и
+  присваивание в setup для SSR опаздывало (в HTML уходил сырой slug — дефект N13).
+  Middleware выполняется на этапе резолва маршрута, то есть до рендера.
+- Middleware вызывает `useBonsai(slug)` с тем же явным ключом, что и setup страницы. Nuxt
+  **не** дедуплицирует `useFetch` по ключу внутри одного SSR-прохода, поэтому обработчик
+  `/api/bonsais/[slug]` срабатывает дважды; второй вызов дешёвый — это локальный запрос
+  внутри Nitro поверх `defineCachedFunction` (5 минут), до Contentful не доходит.
+- Цена для Schema.org парсится из строки регуляркой: первое число, запятая заменяется точкой.
+  Если цена не распознана — `price: 0`. Валюта жёстко задана как `EUR`.
+- `availability` — `InStock` / `OutOfStock` в зависимости от `sold`.
+- Ссылка на стиль появляется только если `getStyleSlugByTitle(bonsai.style)` нашёл соответствие;
+  иначе стиль выводится простым `<div>`.
+- Swiper импортируется вместе с тремя CSS-файлами (`swiper/css`, `/navigation`, `/pagination`)
+  локально в странице — так он не попадает в бандл страниц, где не нужен.
+
+## `/services`
+
+Список услуг вертикально (не грид), каждая — карточка «изображение слева / текст справа»,
+на мобильном — блок. Изображение `w: 800, h: 533`, `object-fit: cover`, `aspect-ratio: 1.5/1`.
+Цена отображается только если задана. JSON-LD для услуг (`Service` / `Offer`) **не** генерируется.
+
+## `/gallery`
+
+Грид 3 → 2 → 1 колонка (1299 / 767 px). Каждая запись Contentful = одна ячейка со **своим**
+Swiper-слайдером (если изображений несколько) и подписью. Клик по изображению открывает
+`<ImageLightbox>`.
+
+Заметная недоработка: переменная `currentPopupAlt` объявлена и передаётся в лайтбокс, но
+**никогда не обновляется** при открытии — alt увеличенного изображения всегда
+`Bonsai gallery image`, независимо от того, какое фото открыто.
+
+## `/contacts`
+
+Список контактов из CMS, каждый пункт — карточка «{type}: {content}». Между пунктами
+вставляется декоративный `<NavigationIcon :size="40">` (кроме первого). Значения
+превращаются в ссылки эвристикой `contactHref()` — таблица правил в
+[`content-model.md`](content-model.md#contacts--контакты).
+
+Страница дополнительно вызывает `useOrganizationJsonld(contacts)` — уже **с** реальными
+данными, поэтому Organization JSON-LD здесь содержит `contactPoint` (телефон/email) и
+`sameAs` (Instagram/WhatsApp). Вызов стоит после `await useContacts()`, так что данные
+уже доступны.
+
+## `app/error.vue`
+
+Единая страница ошибки для всех кодов. Не использует layout — свой собственный контейнер.
+
+- 404 → заголовок «Page not found» и сообщение о несуществующей странице;
+- остальные коды → «Something went wrong» + `error.statusMessage` или дефолтный текст.
+- Всегда ставит `<meta name="robots" content="noindex">`.
+- Две кнопки: «← Back to home» (`clearError({ redirect: '/' })`) и «Browse bonsai →»
+  (`clearError({ redirect: '/bonsai' })`).

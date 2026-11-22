@@ -1,10 +1,10 @@
 <template>
   <div class="header">
     <picture>
-      <source media="(max-width: 767px)" srcset="/header-mobile.webp" />
-      <source media="(max-width: 1679px)" srcset="/header-tablet.webp" />
-      <source srcset="/header-desktop.webp" />
-      <img src="/header-desktop.webp" alt="my bonsai" />
+      <source media="(max-width: 767px)" srcset="/header-mobile.webp" >
+      <source media="(max-width: 1679px)" srcset="/header-tablet.webp" >
+      <source srcset="/header-desktop.webp" >
+      <img src="/header-desktop.webp" alt="my bonsai" >
     </picture>
     <div class="header_text">My Bonsai</div>
   </div>

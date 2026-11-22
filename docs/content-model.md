@@ -1,0 +1,307 @@
+# Модель контента (Contentful)
+
+Весь редактируемый контент живёт в Contentful. Пространство и окружение задаются через
+переменные окружения; клиент создаётся в `server/utils/contentful.ts`.
+
+## Переменные окружения
+
+Nuxt автоматически мапит `runtimeConfig` на переменные `NUXT_*` (camelCase → SCREAMING_SNAKE).
+
+| Переменная | Поле `runtimeConfig` | Default | Видимость |
+|---|---|---|---|
+| `NUXT_CONTENTFUL_SPACE` | `contentfulSpace` | `''` | только сервер |
+| `NUXT_CONTENTFUL_ACCESS_TOKEN` | `contentfulAccessToken` | `''` | только сервер |
+| `NUXT_CONTENTFUL_PREVIEW_ACCESS_TOKEN` | `contentfulPreviewAccessToken` | `''` | только сервер |
+| `NUXT_CONTENTFUL_ENVIRONMENT` | `contentfulEnvironment` | `'master'` | только сервер |
+| `NUXT_PUBLIC_SITE_URL` | `public.siteUrl` | `'https://my-bonsai.eu'` | клиент + сервер |
+
+`.env` лежит в корне, добавлен в `.gitignore` (вместе с `.env.*`, кроме `.env.example`,
+которого в репозитории нет). **Токены не должны попадать в коммиты, логи и документацию.**
+
+Токены намеренно объявлены в `runtimeConfig`, а не в `runtimeConfig.public` — так они
+физически недоступны клиентскому бандлу. Это правильная настройка, менять не нужно.
+
+> `site.url` в `nuxt.config.ts` (для модулей sitemap/robots) и `runtimeConfig.public.siteUrl`
+> (для canonical/OG) — **две независимые копии** одного значения. Менять нужно обе.
+
+## Content types
+
+Структура восстановлена из кода нормализаторов (`server/utils/*.ts`). Поля, не перечисленные
+здесь, сервером игнорируются.
+
+### `bonsais` — деревья (основная сущность)
+
+Запрос: `getEntries({ content_type: 'bonsais', limit: 1000 })`.
+
+| Поле Contentful | Тип | → в `NormalizedBonsai` | Обязательность |
+|---|---|---|---|
+| `fields.title` | Symbol | `title` | **да** — записи без `title` отфильтровываются |
+| `fields.images` | Media (массив) | `images: {id, url}[]` | нет (карточка скроет блок изображения) |
+| `fields.description` | Text | `description` | нет |
+| `fields.price` | Symbol | `price` (строка, напр. `€1,200`) | нет |
+| `fields.videoLink` | Symbol | `videoLink` (YouTube) | нет |
+| `fields.style` | Symbol | `style` (свободный текст!) | нет, но критично — см. ниже |
+| `fields.age` | Integer | `age` | нет |
+| `fields.height` | Integer | `height` (см) | нет |
+| `fields.sold` | Boolean | `sold` (default `false`) | нет |
+| `metadata.tags[]` | Contentful Tags | `tags: string[]` (берётся `sys.id`) | нет |
+| `sys.id` | — | `id` | — |
+| `sys.updatedAt` | — | `updatedAt` → `lastmod` в sitemap | — |
+
+**Поле `slug` в Contentful отсутствует.** Слаги вычисляются на сервере — см. раздел ниже.
+
+**Поле `style` — свободный текст, а не ссылка на другую сущность.** Оно сопоставляется со
+списком 14 стилей из `shared/data/styles.ts` по нижнему регистру. Если редактор напишет
+`Moyogi ` (с пробелом — нормализация `trim()` есть, это ок) или `Informal upright`
+(не совпадает с `title`) — дерево:
+
+- на детальной странице покажет стиль **текстом без ссылки**;
+- **не попадёт ни на одну страницу стиля** и не будет учтено в счётчиках `<StyleGuide>`;
+- в фильтре «Style» на `/bonsai` появится как отдельный пункт с id = нижний регистр текста
+  (метка = тот же текст, т.к. `styleLabel()` не найдёт соответствия и вернёт id как есть).
+
+Допустимые значения (ровно 14, регистр не важен): `Bunjin-gi`, `Chokkan`, `Fukinagashi`,
+`Han-kengai`, `Hokidachi`, `Ishizuki`, `Kabudachi`, `Kengai`, `Moyogi`, `Neagari`, `Shakkan`,
+`Sharimiki`, `Sokan`, `Yose-ue`.
+
+**Теги (`metadata.tags`)** — это механизм тегов самого Contentful, а не отдельный content type.
+В UI они превращаются в фильтр «Type». Метка в фильтре формируется механически:
+`id.replace(/[_-]/g, ' ')`, то есть тег `evergreen` даст `evergreen`, тег `outdoor_tree` —
+`outdoor tree`. Человеко-читаемых названий тегов в проекте нет.
+
+### `mainPage` — контент главной страницы
+
+Запрос: `getEntries({ content_type: 'mainPage', limit: 1 })` — берётся первая запись.
+
+| Поле | Тип | Назначение |
+|---|---|---|
+| `fields.text` | Rich Text | Рендерится компонентом `RichText.vue` |
+
+Главная страница состоит из **двух** частей: статического блока `<StyleGuide>` (ссылки на
+14 стилей, генерируется из кода) и rich-text-контента из CMS, который идёт **после** него.
+Если записи нет или `text` пуст — показывается «Content not found».
+
+Поддерживаемые узлы Rich Text (кастомные рендереры):
+
+- `BLOCKS.EMBEDDED_ASSET` → `<img>` с параметрами `w=1600&q=80&fm=webp`, `loading="lazy"`,
+  `decoding="async"`, alt из `fields.file.title`.
+- `INLINES.HYPERLINK` → `<a target="_blank" rel="noopener">`; протоколы ограничены списком
+  `http:`, `https:`, `mailto:`, `tel:` — всё остальное рендерится как текст без ссылки.
+
+Остальные блоки (заголовки, параграфы, списки, цитаты) рендерятся стандартным
+`documentToHtmlString` и стилизуются через `:deep()` в `RichText.vue`.
+
+### `gallery` — галерея
+
+Запрос: `getEntries({ content_type: 'gallery', limit: 100 })`.
+
+| Поле | Тип | → |
+|---|---|---|
+| `fields.image` | Media (**массив**, несмотря на название в единственном числе) | `images: {id,url}[]` |
+| `fields.description` | Text | `description` |
+
+Каждая запись галереи = один «экспонат» со своим Swiper-слайдером, если изображений несколько.
+`description` используется как alt-текст; при пустом описании alt будет
+`Bonsai gallery image {номер}`.
+
+### `services` — услуги
+
+Запрос: `getEntries({ content_type: 'services', limit: 100 })`.
+
+| Поле | Тип | → |
+|---|---|---|
+| `fields.title` | Symbol | `title` |
+| `fields.description` | Text | `description` |
+| `fields.price` | Symbol | `price` |
+| `fields.image` | Media (**одиночное**, не массив) | `imageUrl: string` (только URL, без id) |
+
+Единственный content type, где изображение нормализуется до строки, а не до объекта.
+
+### `contacts` — контакты
+
+Запрос: `getEntries({ content_type: 'contacts', limit: 100 })`.
+
+| Поле | Тип | → |
+|---|---|---|
+| `fields.type` | Symbol | `type` — метка, напр. `Phone`, `Email`, `Instagram`, `WhatsApp` |
+| `fields.content` | Symbol | `content` — само значение, напр. `+353 87 123 45 67` или `@mybonsai` |
+
+**Ссылок в CMS нет** — href выводится на клиенте эвристикой `contactHref(type, content)`
+в `app/pages/contacts.vue`. Правила (по подстрокам в `type`, регистронезависимо):
+
+| `type` содержит | Результат |
+|---|---|
+| `phone` / `tel` / `mobile` | `tel:` + первая «слово-группа» значения, очищенная от всего кроме цифр и `+` |
+| `mail` | `mailto:` + значение как есть |
+| `instagram` | `https://instagram.com/{username}` (из `@user` или полного URL) |
+| `whatsapp` / `wa` | `https://wa.me/{handle}` |
+| `facebook` | `https://facebook.com/{handle}` |
+| `web` / `site` / `social` | значение как есть, с добавлением `https://` при необходимости |
+| (fallback) содержит `@` | `mailto:` |
+| (fallback) начинается с `http` / `www.` | как есть / с `https://` |
+| иначе | ссылки нет, просто текст |
+
+Внешние ссылки (`http(s)://`) получают `target="_blank" rel="noopener"`.
+
+Та же эвристика продублирована в `useOrganizationJsonld()` для заполнения `contactPoint`
+и `sameAs` в Schema.org — там распознаются только `phone`, `mail`, `instagram`, `whatsapp`.
+**При изменении правил править нужно оба места.**
+
+## Генерация слагов (критично)
+
+Слаги деревьев **не хранятся в CMS** и вычисляются при каждом построении списка
+(`server/utils/bonsai.ts`):
+
+```ts
+slugify(title)                  // lowercase → NFD → убрать диакритику → [^a-z0-9\s-] → '-' → схлопнуть → обрезать
+makeUniqueSlug(title, id, used) // если такой slug уже есть в этом проходе — добавить последние 4 символа sys.id: larix-QEGg
+```
+
+Примеры: `Abies Nordmanniana` → `abies-nordmanniana`; `Mugo pine` → `mugo-pine`;
+второй и третий `Larix` → `larix-QEGg` и `larix-lx9V`.
+
+Следствия, о которых нужно помнить:
+
+1. **Переименование дерева в Contentful меняет его URL.** Старый адрес начнёт отдавать 404,
+   а Google уже проиндексировал старый. Перед переименованием стоит подумать о редиректе.
+2. **Порядок записей определяет, кто получит чистый slug — и он зафиксирован.** Множество
+   `usedSlugs` заполняется в порядке ответа Contentful. Если несколько деревьев дают одну
+   slug-базу, первое получает чистый slug, остальные — суффикс из последних 4 символов
+   собственного `sys.id`.
+
+   С 22.11.2026 в `getEntries` задан `order: ['sys.createdAt']`, поэтому распределение
+   детерминировано: **чистый slug достаётся самой старой записи**. Раньше порядка не было,
+   и одна и та же запись получала то чистый slug, то суффиксный — на проде это наблюдалось
+   вживую: `cedrus-LM2l` и `cedrus-g2Jj` периодически менялись местами.
+
+   Отсюда два практических следствия:
+   - **Добавление дерева безопасно.** Новая запись получает суффикс из собственного id —
+     существующие URL не сдвигаются.
+   - **Удаление дерева безопасно для остальных.** Суффикс принадлежит записи, а не месту
+     в списке, поэтому чужие URL остаются на месте. 404 начнёт отдавать только адрес
+     удалённого дерева — если он был проиндексирован, нужен 301.
+
+   ⚠️ **Не менять id-суффикс на порядковый номер** (`larix-2`, `larix-3`). Такой вариант был
+   реализован 22.11.2026 и в тот же день отменён: удаление дерева из середины группы
+   перенумеровывает остальные и ломает их проиндексированные URL.
+
+   Две ловушки, подтверждённые экспериментально:
+   - `order` обязан быть **массивом**. Строка `'sys.createdAt'` работает в рантайме, но
+     `npm run typecheck` падает с `TS2322`.
+   - Суффиксов `.asc` / `.desc` у Contentful **нет**: `'sys.createdAt.asc'` отдаёт
+     `400 InvalidQuery`. Убывание задаётся минусом — `'-sys.createdAt'`.
+
+   Суффиксы сохраняют **регистр** `sys.id` (`cedrus-g2Jj`) — такие URL уже проиндексированы,
+   приведение к нижнему регистру их сломает. Побочный эффект: `/bonsai/cedrus-g2jj` отдаёт
+   404, потому что `fetchBonsaiBySlug` сравнивает слаги с учётом регистра.
+
+   По данным на 22.11.2026: **32 записи, 21 уникальный заголовок, 21 чистый slug
+   и 11 с id-суффиксом.** Семь баз оспариваются 18 записями (`larix`, `taxus-baccata`,
+   `juniper-blue-alps`, `juniper-media-pfitzeriana-aurea` — по 3; `abies-nordmanniana`,
+   `prunus-lusitanica`, `cedrus` — по 2). Полный разбор, таблицы смены URL и свойства
+   схемы — N10 в [`audit-status.md`](audit-status.md).
+
+3. **Семантический дискриминатор вместо `sys.id` невозможен.** Идея «брать `style` или `age`»
+   проверена по живым данным и не работает: в группе `juniper-blue-alps` все три дерева —
+   Moyogi с возрастом 18/8/8 и высотой 30/40/30, ни одно поле группу не разделяет.
+   Но главное — эти поля **изменяемые**: правка высоты с 30 на 32 см молча поменяла бы URL.
+   `sys.id` не меняется никогда.
+
+4. **`title` нормализуется через `trim()`.** В CMS встречались заголовки с пробелом в конце
+   (`"Larix "`, `"Taxus Baccata "`, `"Juniper Blue Alps "`). На slug это не влияло —
+   `slugify` сам обрезает пробелы, — но пробел утекал в `<title>`, OG-теги, JSON-LD
+   и sitemap. После `trim` записей с `title !== title.trim()` в выдаче нет.
+
+5. **`fetchBonsaiBySlug(slug)` вынужден загружать весь список** и искать в нём — запросить
+   у Contentful запись по вычисляемому слагу невозможно. Проблема смягчена кэшем на 5 минут.
+
+6. Диакритика убирается (`Ångström` → `angstrom`), всё, что не латиница и не цифры,
+   удаляется полностью: название кириллицей даст **пустой slug**. Такие записи сломают URL —
+   названия должны быть латиницей.
+
+## Изображения
+
+### Резолв ассетов
+
+Contentful возвращает связанные медиа-объекты не внутри `fields`, а в
+`response.includes.Asset`, а в поле лежит ссылка `{ sys: { type: 'Link', id } }`.
+`normalizeImage(image, includes)` в `server/utils/contentful.ts` занимается именно этим:
+
+```ts
+const asset = image.sys.type === 'Link' ? includes.find(i => i.sys.id === image.sys.id) : image
+if (!asset?.fields?.file?.url) return null
+return { id: asset.sys.id, url: `https:${asset.fields.file.url}` }   // URL протокол-относительный
+```
+
+Записи без валидного файла молча отбрасываются (`filter(Boolean)`), поэтому `images` может
+быть пустым массивом — компоненты это проверяют (`v-if="bonsai.images.length"`).
+
+### Оптимизация — через Contentful Images API, не через `@nuxt/image`
+
+Модуль `@nuxt/image` подключён в `nuxt.config.ts`, но `<NuxtImg>` / `<NuxtPicture>` в проекте
+**не используются**. Вместо этого URL дополняется query-параметрами самого Contentful:
+
+```ts
+import { contentfulImageUrl } from '#shared/utils/contentful-image'
+
+contentfulImageUrl(url, { w: 600, h: 450 })          // → ...jpg?w=600&h=450&fm=webp
+contentfulImageUrl(url, { w: 1600, q: 80 })          // → ...jpg?w=1600&q=80&fm=webp
+```
+
+Параметры: `w`, `h`, `fit` (`crop|scale|pad|fill|thumb`), `q`, `fm` (`webp|jpg|png|avif`).
+`fm` добавляется **всегда**, по умолчанию `webp`. Если в URL уже есть `?`, используется `&`.
+
+Фактические размеры в коде:
+
+| Место | Параметры | `loading` |
+|---|---|---|
+| `BonsaiCard.vue` | `w: 600, h: 450` | `lazy` |
+| `bonsai/[slug].vue` (слайдер) | `w: 1200, h: 900` | `eager` для первого слайда, `lazy` для остальных |
+| `gallery.vue` | `w: 900` | `lazy` |
+| `services.vue` | `w: 800, h: 533` | `lazy` |
+| `RichText.vue` (embedded asset) | `w: 1600, q: 80` | `lazy` |
+
+Статичные изображения в `public/` (`header-*.webp`, `decor-icon.svg`, иконки) оптимизированы
+вручную заранее; `Header.vue` отдаёт их через `<picture>` с медиа-запросами.
+
+`fit` в коде не передаётся ни разу — при `w` и `h` без `fit` Contentful использует поведение
+по умолчанию (вписывание с сохранением пропорций), поэтому `object-fit` на стороне CSS
+(`cover` / `contain`) определяет итоговое кадрирование.
+
+## Кэширование и свежесть контента
+
+| Контент | TTL | Как форсировать обновление |
+|---|---|---|
+| Деревья (`bonsais`) | 5 минут | перезапуск сервера / ожидание |
+| Главная, галерея, услуги, контакты | 15 минут | то же |
+
+Кэш `defineCachedFunction` живёт в процессе Nitro. На serverless-платформе (Vercel) каждый
+инстанс имеет свой кэш, а инстансы пересоздаются — фактически контент может обновиться и
+быстрее, но и «прогреть» кэш заново придётся каждому инстансу.
+
+Плюс поверх этого работает кэш `useFetch` на клиенте (по `key`) — в рамках одной сессии
+повторный заход на `/bonsai` не сделает новый запрос к API.
+
+## Как добавить новое дерево
+
+1. В Contentful создать запись типа `bonsais`.
+2. Заполнить `title` **латиницей** — из него получится URL.
+3. `style` — ровно одно из 14 допустимых значений (см. список выше).
+4. Добавить изображения, при желании `description`, `price`, `age`, `height`, `videoLink`.
+5. Проставить теги Contentful (`evergreen` / `deciduous` и т.п.) — они попадут в фильтр «Type».
+6. Продано дерево → выставить `sold`. Оно останется в каталоге с плашкой SOLD, зачёркнутой
+   ценой и `availability: OutOfStock` в Schema.org, а в выдаче отсортируется в конец.
+7. Подождать до 5 минут (кэш), затем проверить `/bonsai/{slug}` и появление URL в
+   `/main-sitemap.xml`.
+
+## Как добавить новую страницу стиля
+
+1. `shared/data/styles.ts` → добавить запись в `stylesData` с полями
+   `slug`, `title`, `metaTitle`, `metaDescription`, `description`.
+2. `app/components/StyleGuide.vue` → добавить короткий текст в локальный объект
+   `descriptions` внутри `getShortDescription()`. **Это отдельный источник данных** —
+   `shortDescription` в `styles.ts` отсутствует.
+3. `public/llms.txt` → добавить строку со ссылкой на новый стиль (файл ведётся вручную).
+4. Sitemap, breadcrumb, фильтр «Style» и canonical подхватят стиль автоматически
+   (всё строится из `getAllStyles()`).
+5. Пересобрать и проверить `/bonsai/style/{slug}` и его наличие в `/main-sitemap.xml`.

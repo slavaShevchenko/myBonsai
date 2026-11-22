@@ -6,14 +6,14 @@
     </div>
 
     <BonsaiCatalog
+      v-model:selected-tag-id="selectedTagId"
+      v-model:selected-style-id="selectedStyleId"
+      v-model:selected-availability="selectedAvailability"
       :pending="pending"
       :filtered-bonsais="filteredBonsais"
       :available-tags="availableTags"
       :available-styles="availableStyles"
       :availability-options="availabilityOptions"
-      v-model:selected-tag-id="selectedTagId"
-      v-model:selected-style-id="selectedStyleId"
-      v-model:selected-availability="selectedAvailability"
       :empty-message="`No ${styleData.title} bonsai found matching your filters`"
     />
   </div>

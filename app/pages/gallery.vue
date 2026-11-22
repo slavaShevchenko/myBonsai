@@ -28,7 +28,7 @@
                   :src="contentfulImageUrl(img.url, { w: 900 })"
                   :alt="item.description || `Bonsai gallery image ${index + 1}`"
                   loading="lazy"
-                />
+                >
               </div>
             </SwiperSlide>
           </Swiper>

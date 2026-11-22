@@ -41,7 +41,7 @@
                   :src="contentfulImageUrl(img.url, { w: 1200, h: 900 })"
                   :alt="bonsai.title"
                   :loading="index === 0 ? 'eager' : 'lazy'"
-                />
+                >
                 <span v-if="bonsai.sold" class="bonsai-detail__sold">SOLD</span>
               </div>
             </SwiperSlide>
@@ -115,6 +115,21 @@ import 'swiper/css'
 import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 
+// Крошки рендерятся в layouts/default.vue ДО <slot />, поэтому их computed отрабатывает
+// раньше setup'а этой страницы и не видит присвоенный здесь заголовок — в SSR-HTML уходил
+// slug. Middleware выполняется до рендера, поэтому meta заполняем в нём.
+// Ключ у useBonsai явный, так что запрос ниже переиспользует тот же payload.
+definePageMeta({
+  middleware: async (to) => {
+    const slug = to.params.slug
+    if (typeof slug !== 'string' || !slug) return
+
+    const { data } = await useBonsai(slug)
+    const title = data.value?.item?.title
+    if (title) to.meta.breadcrumbTitle = title
+  },
+})
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const slug = route.params.slug as string
@@ -122,25 +137,27 @@ const slug = route.params.slug as string
 const { data, pending, error } = await useBonsai(slug)
 const bonsai = computed(() => data.value?.item ?? null)
 
-if (error.value || !bonsai.value) {
+// Дальше по setup'у дерево гарантированно есть — иначе уходим в 404.
+// Локальная const нужна, чтобы TS сохранил сужение типа внутри computed.
+const tree = bonsai.value
+if (error.value || !tree) {
   throw createError({ statusCode: 404, statusMessage: 'Bonsai not found' })
 }
 
-route.meta.breadcrumbTitle = bonsai.value.title
-
 const styleSlug = computed(() =>
-  bonsai.value?.style ? getStyleSlugByTitle(bonsai.value.style) : undefined
+  tree.style ? getStyleSlugByTitle(tree.style) : undefined
 )
 
 const pageUrl = `${config.public.siteUrl}/bonsai/${slug}`
-const mainImage = bonsai.value.images[0]?.url
-const pageTitle = bonsai.value.title
-const pageDescription = bonsai.value.description ?? `Premium bonsai: ${bonsai.value.title}. ${bonsai.value.price ?? ''}`.trim()
+const mainImage = tree.images[0]?.url
+const pageTitle = tree.title
+const pageDescription = tree.description ?? `Premium bonsai: ${tree.title}. ${tree.price ?? ''}`.trim()
 
 const schemaPrice = computed(() => {
-  if (!bonsai.value.price) return 0
-  const match = String(bonsai.value.price).match(/(\d+(?:[\.,]\d+)?)/)
-  return match ? Number(match[1].replace(',', '.')) : 0
+  if (!tree.price) return 0
+  const match = String(tree.price).match(/(\d+(?:[.,]\d+)?)/)
+  const value = match?.[1]
+  return value ? Number(value.replace(',', '.')) : 0
 })
 
 useHead({
@@ -167,15 +184,15 @@ useHead({
 useJsonld(() => ({
   '@context': 'https://schema.org',
   '@type': 'Product',
-  name: bonsai.value.title,
-  image: bonsai.value.images.map((img) => img.url),
-  description: bonsai.value.description ?? '',
+  name: tree.title,
+  image: tree.images.map((img) => img.url),
+  description: tree.description ?? '',
   brand: { '@type': 'Brand', name: 'My Bonsai' },
   offers: {
     '@type': 'Offer',
     priceCurrency: 'EUR',
     price: schemaPrice.value,
-    availability: bonsai.value.sold
+    availability: tree.sold
       ? 'https://schema.org/OutOfStock'
       : 'https://schema.org/InStock',
     url: pageUrl,

@@ -5,14 +5,14 @@
     <p class="catalog-description">{{ allStylesData.description }}</p>
 
     <BonsaiCatalog
+      v-model:selected-tag-id="selectedTagId"
+      v-model:selected-style-id="selectedStyleId"
+      v-model:selected-availability="selectedAvailability"
       :pending="pending"
       :filtered-bonsais="filteredBonsais"
       :available-tags="availableTags"
       :available-styles="availableStyles"
       :availability-options="availabilityOptions"
-      v-model:selected-tag-id="selectedTagId"
-      v-model:selected-style-id="selectedStyleId"
-      v-model:selected-availability="selectedAvailability"
       empty-message="No bonsai found matching your filters"
     />
   </div>

@@ -16,7 +16,7 @@
             :src="contentfulImageUrl(service.imageUrl, { w: 800, h: 533 })"
             :alt="service.title"
             loading="lazy"
-          />
+          >
         </div>
         <div class="services__item-content">
           <div>

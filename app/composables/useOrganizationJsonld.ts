@@ -24,7 +24,7 @@ export function useOrganizationJsonld(
       const whatsapp = list.find((c) => c.type.toLowerCase().includes('whatsapp'))
 
       if (phone) {
-        const digits = phone.content.split(' ')[0].replace(/[^\d+]/g, '')
+        const digits = (phone.content.split(' ')[0] ?? '').replace(/[^\d+]/g, '')
         if (digits) {
           contactPoint.push({
             '@type': 'ContactPoint',

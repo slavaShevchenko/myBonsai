@@ -79,7 +79,7 @@ function contactHref(type: string, content: string): string | null {
   if (!c) return null
 
   if (t.includes('phone') || t.includes('tel') || t.includes('mobile')) {
-    const digits = c.split(' ')[0].replace(/[^\d+]/g, '')
+    const digits = (c.split(' ')[0] ?? '').replace(/[^\d+]/g, '')
     return digits ? `tel:${digits}` : null
   }
 

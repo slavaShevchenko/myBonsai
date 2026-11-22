@@ -13,8 +13,8 @@
       <button
         ref="closeButtonRef"
         class="lightbox__close"
-        @click="close"
         aria-label="Close image preview"
+        @click="close"
       >
         &times;
       </button>
@@ -22,7 +22,7 @@
         :src="modelValue"
         :alt="alt"
         class="lightbox__image"
-      />
+      >
     </div>
   </div>
 </template>

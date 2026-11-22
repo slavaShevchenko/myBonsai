@@ -30,7 +30,7 @@
 import type { NormalizedBonsai } from '#shared/types/contentful'
 import { getAllStyles } from '#shared/data/styles'
 
-const { data, pending } = await useBonsais()
+const { data } = await useBonsais()
 const allBonsais = computed<NormalizedBonsai[]>(() => data.value?.items ?? [])
 
 const stylesWithCount = computed(() => {

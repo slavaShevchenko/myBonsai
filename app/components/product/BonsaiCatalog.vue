@@ -4,25 +4,25 @@
       <SelectFilter
         :items="availableTags"
         :model-value="selectedTagId"
-        @update:model-value="$emit('update:selectedTagId', $event)"
         all-label="All Types"
         label="Type"
+        @update:model-value="$emit('update:selectedTagId', $event)"
       />
 
       <SelectFilter
         :items="availableStyles"
         :model-value="selectedStyleId"
-        @update:model-value="$emit('update:selectedStyleId', $event)"
         all-label="All Styles"
         label="Style"
+        @update:model-value="$emit('update:selectedStyleId', $event)"
       />
 
       <SelectFilter
         :items="availabilityOptions"
         :model-value="selectedAvailability"
-        @update:model-value="$emit('update:selectedAvailability', $event)"
         all-label="All Bonsai"
         label="Availability"
+        @update:model-value="$emit('update:selectedAvailability', $event)"
       />
     </div>
 

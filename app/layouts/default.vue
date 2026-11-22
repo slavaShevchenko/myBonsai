@@ -13,7 +13,7 @@
         width="800"
         height="800"
         loading="lazy"
-      />
+      >
       <img
         src="/decor-icon.svg"
         alt=""
@@ -22,7 +22,7 @@
         width="800"
         height="800"
         loading="lazy"
-      />
+      >
       <slot />
       <Footer />
     </div>

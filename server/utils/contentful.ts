@@ -25,10 +25,6 @@ export function useContentfulPreview() {
   })
 }
 
-export function getImageUrl(asset: Asset): string {
-  return asset?.fields?.file?.url || ''
-}
-
 // Унифицированная нормализация изображений из Contentful
 export interface RawImage {
   sys: {

@@ -1,4 +1,3 @@
-import { defineSitemapEventHandler, asSitemapUrl } from '#imports'
 import { fetchBonsais } from '../../utils/bonsai'
 import { getAllStyles } from '#shared/data/styles'
 

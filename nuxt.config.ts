@@ -12,6 +12,7 @@ export default defineNuxtConfig({
     '@nuxtjs/robots',
     '@vercel/analytics',
     '@vercel/speed-insights',
+    '@nuxt/eslint',
   ],
 
   components: [
@@ -85,6 +86,29 @@ export default defineNuxtConfig({
   site: {
     url: 'https://my-bonsai.eu',
     name: 'My Bonsai',
+  },
+
+  // Миграции URL. Слаги вычисляются из title, а не хранятся, и у 7 пород заголовки в CMS
+  // дублируются — таким деревьям нужен дискриминатор в URL: последние 4 символа sys.id
+  // (makeUniqueSlug). Он принадлежит самой записи, поэтому не меняется ни при удалении
+  // других деревьев, ни при добавлении новых.
+  //
+  // 22.11.2026. Порядок выдачи Contentful не был задан, и выбор «кто получает чистый slug»
+  // зависел от него — на проде cedrus-LM2l и cedrus-g2Jj периодически менялись местами.
+  // В server/utils/bonsai.ts появился order: ['sys.createdAt']: чистый slug теперь всегда
+  // у самой старой записи группы. Из-за этого 4 суффиксных URL, которые на тот момент были
+  // живы и проиндексированы, исчезли — их записи выиграли чистый slug. Ниже 301 на него.
+  // Остальные 11 суффиксных URL остались на месте.
+  //
+  // Не удалять: эти адреса уже проиндексированы Google и могут быть в соцсетях.
+  // Цель каждого правила обязана оставаться живой — при следующей миграции сверять по sys.id.
+  routeRules: {
+    '/bonsai/cedrus-LM2l': { redirect: { to: '/bonsai/cedrus', statusCode: 301 } },
+    '/bonsai/taxus-baccata-6vq4': { redirect: { to: '/bonsai/taxus-baccata', statusCode: 301 } },
+    '/bonsai/juniper-blue-alps-UZ5q': { redirect: { to: '/bonsai/juniper-blue-alps', statusCode: 301 } },
+    '/bonsai/juniper-media-pfitzeriana-aurea-Ge0U': {
+      redirect: { to: '/bonsai/juniper-media-pfitzeriana-aurea', statusCode: 301 },
+    },
   },
 
   sitemap: {

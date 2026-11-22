@@ -2,10 +2,10 @@
   <NuxtLink :to="`/bonsai/${bonsai.slug}`" class="bonsai-card">
     <div v-if="bonsai.images.length" class="bonsai-card__image">
       <img
-        :src="contentfulImageUrl(bonsai.images[0].url, { w: 600, h: 450 })"
+        :src="contentfulImageUrl(bonsai.images[0]?.url ?? '', { w: 600, h: 450 })"
         :alt="bonsai.title"
         loading="lazy"
-      />
+      >
       <span v-if="bonsai.sold" class="bonsai-card__sold">SOLD</span>
     </div>
     <div class="bonsai-card__body">

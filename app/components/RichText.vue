@@ -1,5 +1,5 @@
 <template>
-  <div class="rich-text" v-html="html"></div>
+  <div class="rich-text" v-html="html"/>
 </template>
 
 <script setup lang="ts">
