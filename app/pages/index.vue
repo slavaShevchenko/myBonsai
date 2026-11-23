@@ -74,6 +74,38 @@ const latestBonsais = computed(() =>
     .slice(0, 6)
 )
 
+// Витрина новинок — список товаров на обзорной странице, для него Google предписывает
+// ItemList со ссылками на карточки. Product здесь размечать нельзя: он уже есть на
+// /bonsai/[slug], а товарная разметка вдали от страницы товара ломает сниппеты.
+// Пустой список не размечаем — при нём и сам блок не рендерится (v-if в BonsaiShowcase).
+const latest = latestBonsais.value
+const latestItemList = latest.length
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Latest Additions',
+      numberOfItems: latest.length,
+      itemListElement: latest.map((bonsai, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: bonsai.title,
+        url: `${config.public.siteUrl}/bonsai/${bonsai.slug}`,
+        image: bonsai.images[0]?.url || '',
+      })),
+    }
+  : null
+
+useHead({
+  script: latestItemList
+    ? [
+        {
+          type: 'application/ld+json',
+          innerHTML: JSON.stringify(latestItemList),
+        },
+      ]
+    : [],
+})
+
 // Анонс «бонсай в работе». Типа bonsaiInProgress в Contentful может ещё не быть —
 // тогда items пустой и блок не рендерится; ронять из-за этого главную нельзя.
 const { data: inProgressData } = await useBonsaiInProgress()

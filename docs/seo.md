@@ -102,7 +102,7 @@ Canonical есть на всех страницах и всегда указыв
 
 ## Структурированные данные (JSON-LD)
 
-Четыре независимых источника:
+Пять независимых источников:
 
 ### 1. `BreadcrumbList` — `app/components/Breadcrumb.vue`
 
@@ -168,7 +168,28 @@ Canonical есть на всех страницах и всегда указыв
 
 На страницах стилей `ItemList` **не** генерируется.
 
-### 4. `Organization` — `app/composables/useOrganizationJsonld.ts`
+### 4. `ItemList` — `app/pages/index.vue` (витрина «Latest Additions»)
+
+Главная — обзорная страница со списком товаров, и для неё Google предписывает именно
+`ItemList` из `ListItem` со ссылкой на карточку. Содержит `name: 'Latest Additions'`,
+`numberOfItems` и **6** `ListItem` с `position`, `name`, `url`, `image`.
+
+Источник — тот же `latestBonsais`, что рендерит `<BonsaiShowcase linked>`: доступные
+(не `sold`) деревья, отсортированные по `createdAt`, первые 6. Порядок и URL в разметке
+совпадают с видимыми ссылками карточек (проверено на собранном сервере 23.11.2026).
+
+**`Product` на главной не выводится намеренно.** Товарная разметка живёт на
+`/bonsai/[slug]` — странице, где товар и описан. Дублировать её на странице-списке
+нельзя: это отдельная сущность для сниппета, и Google ждёт её рядом с описанием товара.
+
+⚠️ Анонс «Bonsai in Progress» в разметку **не** попадает: у записей типа
+`bonsaiInProgress` нет своих страниц и цен, это не товар.
+
+Если `latestBonsais` пуст (все деревья проданы или Contentful недоступен), блок не
+рендерится (`v-if` в `BonsaiShowcase`) и `useHead` получает пустой массив скриптов —
+пустой `ItemList` в HTML не уходит.
+
+### 5. `Organization` — `app/composables/useOrganizationJsonld.ts`
 
 Вызывается в двух местах с разным результатом:
 
