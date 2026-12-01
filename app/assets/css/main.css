@@ -222,7 +222,7 @@ html, body {
     font-size: 20px;
   }
   .content {
-    padding: 24px 16px 0 16px;
+    padding: 0 16px 0 16px;
   }
   .content__left-img {
     display: none;

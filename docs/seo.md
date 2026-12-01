@@ -33,6 +33,8 @@ app: {
 | `/bonsai` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` |
 | `/bonsai/style/moyogi` | `Moyogi Bonsai Trees for Sale \| Informal Upright Style \| My Bonsai` |
 | `/bonsai/abies-nordmanniana` | `Abies Nordmanniana \| My Bonsai` |
+| `/articles` | `Bonsai Articles, Care Guides & Growing Tips \| My Bonsai` |
+| `/articles/juniper-QEGg` | `Juniper \| My Bonsai` |
 | `/services` | `Bonsai Care & Maintenance Services \| My Bonsai` |
 | `/gallery` | `Bonsai Gallery \| My Bonsai` |
 | `/contacts` | `Contact Bonsai Shop in Ireland \| My Bonsai` |
@@ -46,6 +48,8 @@ app: {
 | `/bonsai` | `<h1 class="page-title">Bonsai Collection</h1>` | ✅ |
 | `/bonsai/style/:slug` | `<h1 class="style-title">{{ title }} Bonsai</h1>` | ✅ |
 | `/bonsai/:slug` | `<h1 class="main__header">{{ bonsai.title }}</h1>` | ✅ |
+| `/articles` | `<h1 class="main__header">Articles</h1>` | ✅ |
+| `/articles/:slug` | `<h1 class="main__header">{{ article.title }}</h1>` | ✅ |
 | `/services` | `<h1 class="main__header">Services</h1>` | ✅ |
 | `/gallery` | `<h1 class="main__header">Gallery</h1>` | ✅ |
 | `/contacts` | `<h1 class="main__header">Contacts</h1>` | ✅ |
@@ -92,6 +96,14 @@ useHead({
   **первого изображения дерева по исходному URL** (без ресайза через `contentfulImageUrl`).
   Если изображений нет, эти два тега не выводятся вовсе (распространение массива с условием).
   `og:locale` и `og:site_name` здесь **отсутствуют** — единственная страница без них.
+- **`/articles/:slug`** — `og:type: 'article'` плюс `article:published_time` (`sys.createdAt`)
+  и `article:modified_time` (`sys.updatedAt`, если отличается). `og:image` — обложка,
+  обрезанная через `contentfulImageUrl(url, { w: 1200, h: 630, fit: 'crop' })` под
+  рекомендованный Facebook формат 1.91:1; без обложки теги не выводятся.
+- **`/articles`** — canonical и `og:url` **реактивные** и учитывают `?page=N`: у каждой
+  страницы пагинации свой self-referencing canonical. Мусорные параметры (`?page=abc`,
+  `?page=0`) нормализуются к первой странице, и их canonical указывает на `/articles`,
+  так что дублей в индексе не возникает.
 - Остальные страницы используют общий `header-desktop.webp` как превью.
 
 Canonical есть на всех страницах и всегда указывает на саму себя.
@@ -102,7 +114,7 @@ Canonical есть на всех страницах и всегда указыв
 
 ## Структурированные данные (JSON-LD)
 
-Пять независимых источников:
+Семь независимых источников:
 
 ### 1. `BreadcrumbList` — `app/components/Breadcrumb.vue`
 
@@ -222,12 +234,48 @@ Canonical есть на всех страницах и всегда указыв
 Реактивность теряется. На `/contacts` это безопасно, потому что вызов идёт после
 `await useContacts()`. Если перенести вызов выше — в разметку попадёт пустой Organization.
 
+### 6. `Article` — `app/pages/articles/[slug].vue` через `useJsonld()`
+
+```jsonc
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How to Water Outdoor Bonsai",
+  "description": "…excerpt: fields.description или первый абзац текста…",
+  "image": ["https://images.ctfassets.net/…/cover.jpg"],   // только если обложка есть
+  "datePublished": "2026-01-11T10:00:00.000Z",              // sys.createdAt
+  "dateModified": "2026-11-11T10:00:00.000Z",               // sys.updatedAt ?? createdAt
+  "inLanguage": "en-IE",
+  "author":    { "@type": "Organization", "name": "My Bonsai", "url": "https://my-bonsai.eu" },
+  "publisher": { "@type": "Organization", "name": "My Bonsai",
+                 "logo": { "@type": "ImageObject", "url": "…/header-desktop.webp" } },
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://my-bonsai.eu/articles/{slug}" }
+}
+```
+
+Автор — организация, а не человек: поля `author` в content type `articles` нет, и выдумывать
+имя не стоит (Google требует, чтобы автор соответствовал видимому содержимому страницы).
+`dateModified` обязателен: без него `datePublished` в сниппете со временем начинает выглядеть
+устаревшим.
+
+### 7. `ItemList` — `app/pages/articles/index.vue`
+
+Список статей текущей страницы пагинации. В отличие от каталога и главной, здесь он строится
+через `useHead(() => ({ script: … }))` — **геттером**, поэтому разметка пересчитывается после
+клиентского перехода на `?page=2` и всегда совпадает с видимыми карточками.
+`numberOfItems` равен числу карточек на текущей странице (9 или меньше на последней),
+каждый `ListItem` несёт `position`, `name`, `url` и `image` (если обложка есть).
+Пустой список не размечается — `useHead` получает пустой массив скриптов.
+
 ### Чего нет
 
 - `LocalBusiness` / `address` / `geo` — адрес магазина в CMS не хранится, только контакты.
 - `Service` для `/services` и `ImageObject`/`ImageGallery` для `/gallery`.
-- `FAQPage`, `Article` — соответствующих страниц нет.
+- `FAQPage`.
 - `WebSite` + `potentialAction` (sitelinks searchbox) — поиск по сайту не реализован.
+- `ItemList` для блока «Latest Articles» **на главной** — намеренно. Главная уже несёт
+  `ItemList` новинок, а список статей размечен на собственной странице `/articles`,
+  где у него и так есть canonical и пагинация. Отдельные статьи размечены типом `Article`.
 
 ## Sitemap
 
@@ -254,10 +302,15 @@ sitemap: {
 |---|---|---|---|---|---|
 | Деревья `/bonsai/{slug}` | 32 (по данным на 22.11.2026) | `weekly` | `0.8` | `sys.updatedAt` из Contentful | до 5 на запись, с `title` |
 | Стили `/bonsai/style/{slug}` | 14 | `monthly` | `0.7` | **не указывается** | — |
+| Статьи `/articles/{slug}` | по числу опубликованных | `monthly` | `0.6` | `sys.updatedAt` из Contentful | 1 на запись, с `title` |
 
-Обработчик отдаёт 46 URL. Ещё **5 статических страниц** (`/`, `/bonsai`, `/services`,
-`/gallery`, `/contacts`) `@nuxtjs/sitemap` добавляет сам, обнаруживая их в роутере Nuxt.
-Итого в файле **51 `<loc>`**.
+Обработчик отдаёт 46 URL + все статьи. Ещё **6 статических страниц** (`/`, `/bonsai`,
+`/articles`, `/services`, `/gallery`, `/contacts`) `@nuxtjs/sitemap` добавляет сам,
+обнаруживая их в роутере Nuxt. Итого без статей в файле **52 `<loc>`**.
+
+Страницы пагинации `/articles?page=N` в sitemap **не** добавляются: модуль перечисляет только
+записи маршрутов, а не их query-варианты. Они доступны краулеру по обычным ссылкам пагинации.
+Приоритет статей ниже товарных страниц (0.6 против 0.8) — раздел вспомогательный.
 
 > Фактически у каждого дерева сейчас ровно одно изображение, поэтому в sitemap 32
 > `<image:loc>`. `slice(0, 5)` — запас на случай, если в Contentful добавят галереи.
@@ -311,27 +364,38 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 |---|---|---|
 | `<BonsaiShowcase linked>` на главной | 6 последних доступных `/bonsai/{slug}` | витрина «Latest Additions» первым блоком контентной части; ссылки даёт `BonsaiCard` |
 | `<StyleGuide>` на главной | все 14 `/bonsai/style/{slug}` | сетка карточек со счётчиками |
+| `<ArticleShowcase>` на главной | 3 последние `/articles/{slug}` | блок «Latest Articles» после анонса «в работе» |
+| `/articles` | все `/articles/{slug}` | сетка карточек + пагинация `?page=N` обычными ссылками |
+| `/articles/:slug` | 3 другие `/articles/{slug}` | блок «Other Articles» внизу статьи |
+| `/articles/:slug` | `/articles` | «← Back to articles» |
 | `/bonsai/:slug` | страница стиля этого дерева | ссылка в строке «Style:» (только если стиль распознан) |
-| `Breadcrumb` на всех страницах | `/` и `/bonsai` | крошки |
-| `Navigation` | `/`, `/bonsai`, `/services`, `/gallery`, `/contacts` | меню |
+| `Breadcrumb` на всех страницах | `/`, `/bonsai`, `/articles` | крошки |
+| `Navigation` | `/`, `/bonsai`, `/articles`, `/services`, `/gallery`, `/contacts` | меню |
 | `/bonsai/:slug` | `/bonsai` | «← Back to catalog» |
 | `Footer` | `https://my-bonsai.eu` | копирайт |
 
 Главный механизм обнаружения страниц стилей — `<StyleGuide>`; он добавлен специально для
 этого (коммит `d6064aa add: links for style pages`).
 
+Статьи обнаруживаются тремя путями: блок на главной, пункт меню `Articles` и перелинковка
+между самими статьями. Дополнительно редактор может ставить ссылки на деревья и разделы
+прямо в тексте статьи — `RichText.vue` рендерит внутренние ссылки без `target="_blank"`,
+поэтому они работают как обычная внутренняя перелинковка.
+
 **Чего не хватает:** перелинковки между самими страницами стилей, блоков «похожие деревья»
-на карточке дерева, страниц `/about`, `/blog`, `/faq`, `/care-guide` (пункт аудита 4.1 открыт).
+на карточке дерева, страниц `/about`, `/faq`, `/care-guide` (пункт аудита 4.1 открыт;
+`/blog` закрыт разделом `/articles`).
 
 ## Изображения и SEO
 
 - Все изображения из CMS выводятся с `alt`: на карточке и в слайдере — `bonsai.title`,
   в галерее — `item.description` или `Bonsai gallery image {n}`, в услугах — `service.title`,
-  в анонсе «Bonsai in Progress» — `title` записи.
+  в анонсе «Bonsai in Progress» — `title` записи, в карточке и на странице статьи —
+  `article.title`.
 - Декоративные изображения (`decor-icon.svg` в layout) имеют пустой `alt` и `aria-hidden="true"`.
-- `loading="lazy"` проставлен везде, кроме первого слайда на карточке дерева (там `eager`).
-  Обе витрины `BonsaiShowcase` на главной — целиком `lazy`: LCP главной даёт картинка
-  в `Header.vue`, а блоки новинок и анонса стоят ниже сгиба.
+- `loading="lazy"` проставлен везде, кроме первого слайда на карточке дерева и обложки статьи
+  (там `eager`). Обе витрины `BonsaiShowcase` и блок статей на главной — целиком `lazy`:
+  LCP главной даёт картинка в `Header.vue`, а блоки новинок, анонса и статей стоят ниже сгиба.
 - В sitemap изображения деревьев передаются отдельными `<image:image>` с `title` — это
   даёт шанс на попадание в Google Images.
 - `<img>` в `Header.vue` не имеет атрибутов `width`/`height`, но сдвиг макета ограничен:
@@ -358,8 +422,17 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
    `pageDescription`, `pageUrl`. Title — **без** `| My Bonsai`.
 3. Добавить `<h1>` (класс `main__header` + `<NavigationIcon :size="48">` для единообразия).
 4. Добавить страницу в `staticPages` внутри `Breadcrumb.vue`, иначе крошек не будет.
-5. Добавить ссылку в `Navigation.vue` (и учесть `:has(.router-link-active)` в CSS).
-6. URL подхватится в sitemap автоматически, **только** если страница добавлена в
+   Для раздела с дочерними страницами (`bonsai`, `articles`) нужна своя ветка в `items`,
+   а название дочерней страницы — заполнять через **middleware** в `definePageMeta`
+   (`to.meta.breadcrumbTitle`), а не в setup.
+5. Добавить пункт в массив `links` в `Navigation.vue` (`{ label, to, prefix? }`) — и строка
+   меню, и мобильная панель рендерятся из него одним `v-for`. Для раздела с дочерними
+   страницами нужен `prefix: true`: записи маршрутов разные, поэтому встроенный
+   `router-link-active` на вложенных страницах не ставится, активность считает `isActive()`.
+6. Если со страницы возможен переход на соседнюю запись того же маршрута (`/articles/a` →
+   `/articles/b`), задать `definePageMeta({ key: route => route.path })` — иначе компонент
+   не пересоздаётся и остаётся со старыми данными.
+7. URL подхватится в sitemap автоматически, **только** если страница добавлена в
    `server/api/__sitemap__/urls.ts` — динамические сущности перечисляются там вручную.
-7. Обновить `public/llms.txt`.
-8. Проверить: `npm run build` → смоук-тест (см. [`operations.md`](operations.md)).
+8. Обновить `public/llms.txt`.
+9. Проверить: `npm run build` → смоук-тест (см. [`operations.md`](operations.md)).

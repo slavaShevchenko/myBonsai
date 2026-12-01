@@ -6,10 +6,12 @@
 
 | URL | Файл | Источник данных | `<title>` (итог) | Статус при ошибке |
 |---|---|---|---|---|
-| `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
+| `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` + `useArticles()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
 | `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
 | `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
 | `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` | `{название дерева} \| My Bonsai` | 404 |
+| `/articles` | `pages/articles/index.vue` | `useArticles()` | `Bonsai Articles, Care Guides & Growing Tips \| My Bonsai` | 500 (API), 404 (`?page=` вне диапазона) |
+| `/articles/:slug` | `pages/articles/[slug].vue` | `useArticle(slug)` + `useArticles()` (блок «Other Articles») | `{заголовок статьи} \| My Bonsai` | 404 |
 | `/services` | `pages/services.vue` | `useServices()` | `Bonsai Care & Maintenance Services \| My Bonsai` | 500 |
 | `/gallery` | `pages/gallery.vue` | `useGallery()` | `Bonsai Gallery \| My Bonsai` | 500 |
 | `/contacts` | `pages/contacts.vue` | `useContacts()` | `Contact Bonsai Shop in Ireland \| My Bonsai` | 500 |
@@ -42,6 +44,7 @@ Vue-router ранжирует статический сегмент выше д�
 <StyleGuide />                         ← статический блок, 14 карточек стилей со счётчиками
 <BonsaiShowcase />                     ← «Bonsai in Progress»: 3 последних анонса, не кликабельные,
                                           слайдер со стрелками как в галерее
+<ArticleShowcase />                    ← «Latest Articles»: 3 последние статьи, обычные ArticleCard
 <div v-if="pending">Loading...</div>
 <RichText v-else-if="page?.text" />    ← контент из Contentful (mainPage.text)
 <div v-else>Content not found</div>
@@ -50,7 +53,8 @@ Vue-router ранжирует статический сегмент выше д�
 Особенности:
 
 - Порядок блоков зафиксирован: витрина новинок — **первый** блок контентной части (крошки на
-  `/` не рендерятся), анонс «в работе» — между блоком стилей и CMS-текстом.
+  `/` не рендерятся), анонс «в работе» — между блоком стилей и CMS-текстом, статьи — после
+  анонса и до CMS-текста.
 - Все три верхних блока рендерятся **до** CMS-контента и не зависят от его наличия.
 - «Latest Additions»: `useBonsais()` → `filter(!sold)` → сортировка по `createdAt` по убыванию
   → `slice(0, 6)`. Фильтр и сортировка живут в `computed` на странице, не в компоненте.
@@ -201,6 +205,64 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
   иначе стиль выводится простым `<div>`.
 - Swiper импортируется вместе с тремя CSS-файлами (`swiper/css`, `/navigation`, `/pagination`)
   локально в странице — так он не попадает в бандл страниц, где не нужен.
+
+## `/articles` — список статей
+
+```
+<h1 class="main__header">Articles + <NavigationIcon :size="48"/></h1>
+<p class="articles__description">…SEO-текст раздела…</p>
+<ArticleShowcase :items="pagedArticles" />   ← без title/intro, сетка 3 → 2 → 1
+<nav class="articles__pagination">           ← только если страниц больше одной
+<div class="articles__empty">                ← если статей нет вообще
+```
+
+- Данные — `useArticles()` (ключ `articles`, тот же payload, что у блока на главной и у
+  «Other Articles»). API отдаёт список **без тела статей** и уже отсортированным от новой
+  к старой.
+- **Пагинация в query**: `PER_PAGE = 9`, `?page=N`. Срез считается на странице, а не на
+  сервере, но SSR отдаёт готовый HTML для любого `?page=N`, потому что `route.query`
+  доступен и на сервере. Каждый срез — отдельный индексируемый URL со своим canonical.
+- `page` нормализуется: `?page=abc`, `?page=0`, `?page=-1` отдают первую страницу, а
+  canonical у них указывает на `/articles`, поэтому дублей в индексе не появляется.
+  `?page=N` вне диапазона (при непустом списке) — честный **404**.
+- Ссылки пагинации — настоящие `<NuxtLink>` (`rel="prev"` / `rel="next"`), а не кнопки:
+  страницы должны находиться краулером без JavaScript. Текущая помечена
+  `aria-current="page"`.
+- `ItemList` JSON-LD строится через `useHead(() => …)` — **геттером**, а не один раз, иначе
+  после клиентского перехода на `?page=2` разметка осталась бы от первой страницы.
+  Пустой список не размечается вовсе.
+- Пока в Contentful нет ни одной опубликованной статьи, страница отдаёт `200` с блоком
+  «No articles published yet» и ссылкой на каталог. Фетчер глотает любую ошибку Contentful
+  (тип `articles` мог быть ещё не создан), поэтому 500 здесь взяться неоткуда.
+
+## `/articles/:slug` — страница статьи
+
+```
+<h1 class="main__header">{title} + <NavigationIcon :size="48"/></h1>
+<article class="article">
+  ├── <time datetime="{ISO}">{11 January 2026}</time>
+  ├── обложка (w: 1600, q: 80, loading="eager") — только если image есть
+  ├── <RichText :document="text" /> в контейнере .article__body (max-width 800px)
+  └── «← Back to articles»
+<ArticleShowcase title="Other Articles" :items="otherArticles" />
+```
+
+- **`definePageMeta({ key: route => route.path })`** — обязательная часть страницы: блок
+  «Other Articles» ведёт со статьи на статью, а запись маршрута при этом та же, то есть без
+  нового key компонент не пересоздаётся и показывает прошлую статью. Именно key позволяет
+  читать `route.params.slug` один раз как `const` (как на `/bonsai/:slug`).
+- `definePageMeta({ middleware })` заполняет `to.meta.breadcrumbTitle` — иначе в крошки
+  (и в `BreadcrumbList`) попадает slug: `<Breadcrumb />` в layout рендерится до страницы.
+- 404 бросается дважды: на уровне API и на уровне страницы.
+- Тело статьи рендерит общий `RichText.vue`, поэтому правила одинаковы с главной: встроенные
+  ассеты → `<img loading="lazy">` с `w=1600&q=80`, внутренние ссылки без `target`,
+  внешние — в новой вкладке, небезопасные протоколы (`javascript:`) выводятся текстом.
+- Обёртка `.article__body` задаёт ширину 800 px: у `.rich-text` свой `max-width: 1200px`,
+  и переопределять его в странице бесполезно (одинаковая специфичность scoped-селекторов,
+  результат зависит от порядка чанков). Контейнер снаружи решает задачу без спора стилей.
+- `Article` JSON-LD — см. [`seo.md`](seo.md).
+- «Other Articles» — три самые свежие из остальных (`filter(slug !== current).slice(0, 3)`);
+  при пустом списке секция не рендерится (`v-if` в `ArticleShowcase`).
 
 ## `/services`
 

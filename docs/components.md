@@ -14,6 +14,9 @@ app/components/
 ├── Navigation.vue          главное меню
 ├── RichText.vue            рендер rich-text из Contentful
 ├── StyleGuide.vue          блок 14 стилей на главной
+├── article/
+│   ├── ArticleCard.vue     карточка статьи
+│   └── ArticleShowcase.vue витрина статей (блок главной / список / «Other Articles»)
 ├── product/
 │   ├── BonsaiCard.vue      карточка дерева
 │   ├── BonsaiCatalog.vue   фильтры + сетка карточек
@@ -37,11 +40,13 @@ app/components/
 | `/bonsai` | Home / Bonsai Collection |
 | `/bonsai/style/moyogi` | Home / Bonsai → `/bonsai` / Moyogi |
 | `/bonsai/abies-nordmanniana` | Home / Bonsai → `/bonsai` / `route.meta.breadcrumbTitle` (fallback — slug) |
+| `/articles`, `/articles?page=2` | Home / Articles |
+| `/articles/juniper-QEGg` | Home / Articles → `/articles` / `route.meta.breadcrumbTitle` (fallback — slug) |
 | `/services`, `/gallery`, `/contacts` | Home / Services (Gallery, Contacts) |
 | другое | `[]` |
 
-Название стиля подтягивается через `getStyleBySlug()`; название дерева — из
-`route.meta.breadcrumbTitle`.
+Название стиля подтягивается через `getStyleBySlug()`; название дерева и статьи — из
+`route.meta.breadcrumbTitle`. Query-параметры в крошках не участвуют: `route.path` их не содержит.
 
 ⚠️ **Критично: meta должна быть заполнена до рендера layout.** В `layouts/default.vue`
 компонент `<Breadcrumb />` стоит **до** `<slot />`, поэтому его `computed` отрабатывает
@@ -49,8 +54,8 @@ app/components/
 для SSR опаздывает, и в HTML (то, что читает Google) уходит fallback — сырой slug.
 Именно так было до 22.11.2026 (N13).
 
-Сейчас meta заполняет **inline middleware** в `definePageMeta` страницы
-`bonsai/[slug].vue` — middleware выполняется на этапе резолва маршрута, до рендера.
+Сейчас meta заполняет **inline middleware** в `definePageMeta` страниц `bonsai/[slug].vue`
+и `articles/[slug].vue` — middleware выполняется на этапе резолва маршрута, до рендера.
 Любая новая страница с динамической крошкой обязана делать так же.
 
 Проверено на собранном сервере: `/bonsai/abies-nordmanniana` даёт
@@ -95,19 +100,48 @@ app/components/
 
 ## `Navigation.vue`
 
-Главное меню: Home · Bonsai · Services · Gallery · Contacts, по бокам — две декоративные
-`<NavigationIcon :size="48">`.
+Главное меню: Home · Bonsai · Articles · Services · Gallery · Contacts, по бокам — две
+декоративные `<NavigationIcon :size="48">`. Пункты рендерятся `v-for` из массива `links`
+в setup. Активность считает `isActive(link)`, класс привязывается вручную
+(`:class="{ 'router-link-active': isActive(link) }"`), подчёркивание рисует
+`.navigation__item:has(.router-link-active):after`. Ручной расчёт нужен потому, что
+`/bonsai` и `/articles` обязаны считаться активными и на вложенных страницах, а записи
+маршрутов у них разные — встроенное поведение `NuxtLink` вложенную страницу не распознаёт
+(в массиве это флаг `prefix: true`).
 
-Активный пункт подсвечивается через CSS-селектор `:has(.router-link-active)` на обёртке,
-которая же рисует анимированное подчёркивание. Для пункта Bonsai добавлен **ручной**
-`computed isActiveBonsai` (`path === '/bonsai' || path.startsWith('/bonsai/')`) и класс
-привязывается явно — это дублирует встроенное поведение `NuxtLink`, но нужно потому, что
-`/bonsai` должен считаться активным и на вложенных страницах.
+Корень — `<nav id="site-menu" aria-label="Main">`. Один и тот же `<nav>` работает в двух
+режимах:
 
-На мобильном (≤767) меню становится вертикальной колонкой, а иконки абсолютно
-позиционируются по краям.
+- **≥768 px** — обычная строка по центру страницы.
+- **≤767 px** — строка из потока исчезает: `<nav>` становится `position: fixed` панелью
+  шириной `min(320px, 85dvw)` и высотой `100dvh`, выезжающей справа
+  (`transform: translateX(100%)` → `0` по классу `navigation--open`). В закрытом состоянии
+  панель `visibility: hidden`, поэтому её ссылки не попадают в дерево доступности и не
+  ловят фокус. Фирменная красная линия `:after` на этом пороге становится левой кромкой
+  панели, первая иконка — бледным декором сверху, вторая — снизу справа.
 
-Семантика: обёртки — `<div>`, элемента `<nav>` и списков нет (открытый пункт аудита 2.8).
+Панель открывает плавающая кнопка-бургер `.menu-toggle`: `position: fixed`, 48×48,
+`top/right: 16px`, белая карточка с тенью, три акцентные линии морфятся в ✕. Кнопка
+рендерится только при `isMobile`, который выставляется в `onMounted` из
+`window.matchMedia('(max-width: 767px)')` — в SSR её нет, гидрация не расходится, а все
+6 ссылок меню остаются в первом HTML (важно для mobile-first индексации).
+
+Поведение панели (всё локально в `Navigation.vue`, без Pinia-стора):
+
+- подложка `.navigation__backdrop` на `--popup-bg` с глобальным `Transition name="fade"`;
+  клик по ней закрывает;
+- `Esc` закрывает и возвращает фокус на кнопку; клик по ссылке закрывает **без** возврата
+  фокуса, иначе фокус уводился бы с перейденной страницы на бургер;
+- на время открытия `document.body.style.overflow = 'hidden'` (тот же приём, что в
+  `ImageLightbox`); снимается при закрытии и в `onBeforeUnmount`;
+- цикл фокуса: `Tab` с последней ссылки заворачивает на кнопку, `Shift+Tab` с кнопки — на
+  последнюю ссылку; при открытии фокус ставится на первую ссылку панели;
+- `watch(route.fullPath)` закрывает панель при навигации назад/вперёд;
+- выход из мобильного брейкпоинта с открытой панелью тоже закрывает её — иначе `body`
+  остался бы со скрытым скроллом.
+
+Семантика: landmark `<nav>` есть, но пункты по-прежнему `<div>` — списка `<ul>/<li>` нет
+(пункт аудита 2.8 закрыт наполовину).
 
 ---
 
@@ -168,19 +202,26 @@ app/components/
 
 Рендер rich-text документа из Contentful в HTML.
 
-**Props:** `document: any` — значение `fields.text` записи `mainPage`.
+**Props:** `document: any` — значение rich-text-поля записи (`mainPage.text`, `articles.text`).
 
 Используется `documentToHtmlString` из `@contentful/rich-text-html-renderer` и результат
 вставляется через **`v-html`**. Кастомные рендереры:
 
 - `BLOCKS.EMBEDDED_ASSET` → `<img src alt loading="lazy" decoding="async">`, URL пропускается
   через `contentfulImageUrl(..., { w: 1600, q: 80 })`, значения экранируются `escapeAttr()`.
-- `INLINES.HYPERLINK` → `<a href target="_blank" rel="noopener">`; URL проверяется
-  `isSafeUrl()` (разрешены `http:`, `https:`, `mailto:`, `tel:`), текст экранируется
-  `escapeHtml()`. При небезопасном протоколе выводится только текст.
+- `INLINES.HYPERLINK` → `<a href>`; URL проверяется `isSafeUrl()` (разрешены `http:`, `https:`,
+  `mailto:`, `tel:`), текст экранируется `escapeHtml()`. При небезопасном протоколе выводится
+  только текст. С 01.12.2026 атрибуты `target="_blank" rel="noopener"` добавляются **только
+  внешним** ссылкам: относительные и ведущие на `siteUrl` определяются `isInternalUrl()`
+  и открываются в той же вкладке. До этого новая вкладка открывалась для всех ссылок подряд,
+  включая внутренние переходы в тексте статей.
 
-Вспомогательные функции `escapeAttr`, `escapeHtml`, `isSafeUrl` объявлены локально в
-компоненте.
+Вспомогательные функции `escapeAttr`, `escapeHtml`, `isSafeUrl`, `isInternalUrl` объявлены
+локально в компоненте.
+
+⚠️ Рендерятся только те узлы, которые поддерживает SDK. `nodeType` обязан совпадать со
+значением константы из `BLOCKS`/`INLINES` — например, список это `unordered-list`, а не `ul`;
+неизвестный узел молча выпадает из HTML.
 
 **Остаточный риск XSS:** `v-html` по-прежнему используется, а экранирование применено только
 в двух кастомных рендерерах. Остальные узлы полагаются на внутреннее экранирование SDK.
@@ -218,6 +259,79 @@ app/components/
 но компонент становится «дорогим»: если вставлять его на другую страницу, он потянет
 загрузку всего каталога (ключ `bonsais` спасёт от дубля, только если на странице уже есть
 такой же вызов).
+
+---
+
+## `article/ArticleCard.vue`
+
+Карточка статьи. Используется в `ArticleShowcase` и больше нигде.
+
+**Props:** `article: NormalizedArticleSummary` (без `text` — список его не получает).
+
+**Корневой элемент — `<NuxtLink :to="/articles/{slug}">`.** Вся карточка кликабельна.
+🚫 Как и в `BonsaiCard`, **внутрь нельзя добавлять другие ссылки** — вложенные `<a>` ломают
+HTML. «Read →» поэтому `<span>`, а не ссылка.
+
+Состав: изображение (`w: 800, h: 600, fit: 'crop'`, `object-fit: cover`, бокс `4/3`,
+`loading="lazy"`), дата `<time datetime="{ISO}">`, заголовок `<h3>`, анонс и «Read →».
+
+- Дата форматируется `formatLongDate()` из `#shared/utils/format-date` — `11 January 2026`.
+  Форматирование руками, а не `Intl`: результат обязан совпадать на сервере и в браузере,
+  иначе SSR-HTML расходится с гидратацией. Читаются UTC-компоненты, потому что Contentful
+  отдаёт даты в UTC и таймзона посетителя не должна сдвигать день публикации.
+- Анонс ограничен тремя строками (`line-clamp: 3`), чтобы карточки в ряду не разъезжались
+  по высоте. Обрезка по границе слова делается ещё на сервере (`server/utils/article.ts`).
+- Статьи без `image` рендерятся без картинки и без заглушки — как деревья без фото
+  в `BonsaiCard`.
+- Внешний вид намеренно повторяет `BonsaiCard` (те же радиусы, тень, hover-подъём), чтобы
+  оба блока на главной выглядели одним набором.
+
+Заголовок — `<h3>`, поэтому выше по странице нужен `<h1>`/`<h2>` (на `/articles` это
+`<h1 class="main__header">`, на главной — `<h2>` витрины).
+
+---
+
+## `article/ArticleShowcase.vue`
+
+Витрина статей: секция с необязательными заголовком и лидом плюс сетка `<ArticleCard>`.
+Один компонент на три места использования — блок главной, список `/articles` и блок
+«Other Articles» внизу статьи.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `items` | `NormalizedArticleSummary[]` | какие статьи показывать; порядок задаёт вызывающий |
+| `title` | `string?` | `<h2 class="articles-showcase__heading">`; без prop'а заголовка нет |
+| `intro` | `string?` | лид-абзац под заголовком |
+
+**Поведение**
+
+- `items.length === 0` → секция **не рендерится вовсе** (`v-if` на `<section>`). Поэтому блок
+  на главной не оставляет дыру, пока в Contentful нет ни одной статьи, а «Other Articles»
+  исчезает, когда статья единственная.
+- В отличие от `BonsaiShowcase` здесь нет второй «некликабельной» ветки: у статьи всегда есть
+  своя страница, поэтому карточка всегда ссылка.
+- Сетка и отступы скопированы с `BonsaiShowcase`: 3 колонки → 2 (≤1199) → 1 (≤559), `gap: 24px`,
+  контейнер `max-width: 1200px` с `position: relative; z-index: 2` (иначе блок уезжает под
+  декоративные `decor-icon.svg` из `layouts/default.vue`).
+- На `/articles` отступ снизу переопределяется из страницы через
+  `.articles :deep(.articles-showcase) { margin-bottom: 24px }` — пагинация должна идти сразу
+  за карточками, а не через 60 px.
+
+**Использование**
+
+```html
+<!-- главная -->
+<ArticleShowcase title="Latest Articles" intro="…" :items="latestArticles" />
+<!-- /articles: заголовок не нужен, свой <h1> уже есть -->
+<ArticleShowcase :items="pagedArticles" />
+<!-- /articles/:slug -->
+<ArticleShowcase title="Other Articles" :items="otherArticles" />
+```
+
+Тексты заголовков и лидов — захардкоженная SEO-копия в страницах, а не контент из CMS
+(тот же подход, что у витрин `BonsaiShowcase`).
 
 ---
 

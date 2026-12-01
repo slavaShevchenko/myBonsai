@@ -32,6 +32,10 @@ Each style page explains the tradition and lists the trees currently available i
 - [Ishizuki — root-over-rock](https://my-bonsai.eu/bonsai/style/ishizuki): Roots gripping a rock, as in mountain crevices.
 - [Neagari — exposed roots](https://my-bonsai.eu/bonsai/style/neagari): Root system exposed above the soil line.
 
+## Articles
+
+- [Articles](https://my-bonsai.eu/articles): Care guides and practical notes from the nursery — watering and feeding through the seasons, pruning and wiring, repotting and soil mixes, and how outdoor bonsai overwinter in Irish and European climates. Every article lives on its own page under `/articles/`; the list is paginated (`?page=2`).
+
 ## Facts
 
 - Based in Ireland; delivery across Ireland and Europe.

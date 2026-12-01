@@ -1,9 +1,11 @@
 import { fetchBonsais } from '../../utils/bonsai'
+import { fetchArticleSummaries } from '../../utils/article'
 import { getAllStyles } from '#shared/data/styles'
 
 export default defineSitemapEventHandler(async () => {
   const bonsais = await fetchBonsais()
   const styles = getAllStyles()
+  const articles = await fetchArticleSummaries()
 
   const bonsaiUrls = bonsais.map((bonsai) => {
     return asSitemapUrl({
@@ -29,5 +31,20 @@ export default defineSitemapEventHandler(async () => {
     })
   })
 
-  return [...bonsaiUrls, ...styleUrls]
+  // Статьи: lastmod — реальная дата правки записи, приоритет ниже товарных страниц,
+  // потому что раздел вспомогательный. /articles (список) модуль добавляет сам как
+  // статический маршрут; сюда попадают только страницы отдельных статей.
+  const articleUrls = articles.map((article) => {
+    return asSitemapUrl({
+      loc: `/articles/${article.slug}`,
+      ...(article.updatedAt ? { lastmod: article.updatedAt } : {}),
+      changefreq: 'monthly',
+      priority: 0.6,
+      ...(article.image
+        ? { images: [{ loc: article.image.url, title: article.title }] }
+        : {}),
+    })
+  })
+
+  return [...bonsaiUrls, ...styleUrls, ...articleUrls]
 })

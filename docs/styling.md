@@ -94,7 +94,7 @@
 | **1299 px** | `BonsaiCatalog`, `gallery` | каталог 4→3; галерея 3→2 |
 | **1199 px** | `bonsai/[slug]`, `Navigation`, `StyleGuide` | детальная страница grid→block; меню переносится; стили 4→3 |
 | **991 px** | `BonsaiCatalog` | каталог 3→2 |
-| **767 px** | почти везде | главный «мобильный» порог: 1 колонка, базовый шрифт 18→16 px, отступы `.content` 40→16 px, скрывается левая декоративная картинка |
+| **767 px** | почти везде | главный «мобильный» порог: 1 колонка, базовый шрифт 18→16 px, отступы `.content` 40→16 px, скрывается левая декоративная картинка; `Navigation` из строки становится выезжающей справа панелью + плавающая кнопка-бургер |
 | **559 px** | только `StyleGuide` | стили 2→1 колонка |
 
 ⚠️ Порог **559 px** используется ровно в одном месте — при изменении системы брейкпоинтов
@@ -184,16 +184,19 @@ html, body {
 |---|---|
 | 1 | `Header`, декоративные изображения |
 | 2 | контентные контейнеры, `.main__header` |
-| 5 | `Navigation` |
+| 5 | `Navigation` (строка на десктопе) |
 | 10 | `.content` |
 | 100 | выпадающий список `SelectFilter` |
+| 900 / 950 / 960 | подложка / панель / кнопка-бургер мобильного меню (`Navigation` на ≤767 px) |
 | 999 | оверлей `Loading` |
 | 1000 / 1001 | `ImageLightbox` / его кнопка закрытия |
 
 ### Карточки
 
-Единый визуальный паттерн, повторяющийся в `BonsaiCard`, `BonsaiShowcase`, `StyleGuide`,
-`gallery`, `services`, `contacts`, `bonsai-detail`:
+Единый визуальный паттерн, повторяющийся в `BonsaiCard`, `BonsaiShowcase`, `ArticleCard`,
+`ArticleShowcase`, `StyleGuide`, `gallery`, `services`, `contacts`, `bonsai-detail`,
+`article` (страница статьи), плашках пагинации `/articles` и кнопке-бургере мобильного
+меню:
 
 ```css
 background: var(--white-color);
@@ -279,7 +282,9 @@ transform: translate(-50%,-50%) rotate(-25deg); z-index: -1; opacity: .2`. Об�
 
 - `SelectFilter` — нет `role="listbox"`/`option`, `aria-activedescendant`, навигации стрелками.
 - `ImageLightbox` — нет Tab-focus-trap.
-- `Navigation` — обёртки `<div>` вместо `<nav>` + `<ul>/<li>`.
+- `Navigation` — landmark `<nav aria-label="Main">` появился 01.12.2026 вместе с мобильным
+  меню, но пункты по-прежнему `<div>` вместо `<ul>/<li>`; у открытой панели нет `inert` на
+  фоновом контенте (доступность держится на ручном цикле фокуса и подложке).
 - `--link-color` не проходит WCAG AA по контрасту.
 
 Подробности — в [`audit-status.md`](audit-status.md).

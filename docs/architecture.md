@@ -43,6 +43,7 @@ Contentful напрямую и не получает токены.
 |---|---|---|---|
 | `bonsai.ts` | `bonsais` | 300 с (5 мин) | `NormalizedBonsai[]` + `fetchBonsaiBySlug(slug)` |
 | `bonsai-in-progress.ts` | `bonsaiInProgress` | 300 с (5 мин) | `NormalizedBonsaiInProgress[]` — 3 последних записи |
+| `article.ts` | `articles` | 300 с (5 мин) | `NormalizedArticle[]` + `fetchArticleBySlug(slug)` + `fetchArticleSummaries()` (без `text`, от новой к старой) |
 | `page.ts` | `mainPage` | 900 с (15 мин) | `{ id, text } \| null` |
 | `gallery.ts` | `gallery` | 900 с | `{ id, images[], description? }[]` |
 | `services.ts` | `services` | 900 с | `{ id, title, description, price?, imageUrl? }[]` |
@@ -68,6 +69,8 @@ Contentful напрямую и не получает токены.
 | `GET /api/bonsais` | `bonsais.get.ts` | `{ items: NormalizedBonsai[] }` | — |
 | `GET /api/bonsais/:slug` | `bonsais/[slug].get.ts` | `{ success: true, item }` | `400` без slug, `404` если не найдено |
 | `GET /api/bonsai-in-progress` | `bonsai-in-progress.get.ts` | `{ items: NormalizedBonsaiInProgress[] }` | — (сбой → пустой список) |
+| `GET /api/articles` | `articles.get.ts` | `{ items: NormalizedArticleSummary[] }` | — (сбой → пустой список) |
+| `GET /api/articles/:slug` | `articles/[slug].get.ts` | `{ success: true, item: NormalizedArticle }` | `400` без slug, `404` если не найдено |
 | `GET /api/main-page` | `main-page.get.ts` | `{ page: {id,text} \| null }` | — |
 | `GET /api/gallery` | `gallery.get.ts` | `{ items }` | — |
 | `GET /api/services` | `services.get.ts` | `{ items }` | — |
@@ -77,11 +80,15 @@ Contentful напрямую и не получает токены.
 Форма ответов **не унифицирована**: списковые отдают просто `{ items }`, а детальный —
 `{ success: true, item }`. Исторически списковые ещё и возвращали `{ success: false, error }`
 при сбое Contentful, но это убрали; сейчас ошибка Contentful на списках превратится в
-исключение Nitro (500), а не в «пустой список». Единственное исключение —
-`/api/bonsai-in-progress`: там любой сбой Contentful сознательно превращается в пустой список,
-чтобы анонс не мог уронить главную. Приём появился, когда типа `bonsaiInProgress` в CMS ещё
-не существовало и Contentful отвечал `400` на неизвестный `content_type`; тип создан
-22.11.2026, но поведение сохранено.
+исключение Nitro (500), а не в «пустой список». Исключения — `/api/bonsai-in-progress`
+и `/api/articles`: там любой сбой Contentful сознательно превращается в пустой список, чтобы
+ни анонс, ни раздел статей не могли уронить главную. Приём появился, когда типа
+`bonsaiInProgress` в CMS ещё не существовало и Contentful отвечал `400` на неизвестный
+`content_type`; тип создан 22.11.2026, но поведение сохранено и повторено для `articles`.
+
+`/api/articles` отдаёт **не тот же объект**, что `/api/articles/:slug`: список собирается из
+`fetchArticleSummaries()` и не содержит `text`, иначе rich text всех статей уезжал бы в
+payload главной, где показываются три карточки.
 
 ### 3. `app/composables/` — клиентский доступ к API
 
@@ -92,6 +99,8 @@ Contentful напрямую и не получает токены.
 | `useBonsais()` | `/api/bonsais` | `bonsais` |
 | `useBonsai(slug)` | `/api/bonsais/:slug` | `bonsai-${slug}`, `watch: false` |
 | `useBonsaiInProgress()` | `/api/bonsai-in-progress` | `bonsai-in-progress` |
+| `useArticles()` | `/api/articles` | `articles` |
+| `useArticle(slug)` | `/api/articles/:slug` | `article-${slug}`, `watch: false` |
 | `useMainPage()` | `/api/main-page` | `main-page` |
 | `useGallery()` | `/api/gallery` | `gallery` |
 | `useServices()` | `/api/services` | `services` |
@@ -124,10 +133,11 @@ Contentful напрямую и не получает токены.
 | Файл | Назначение | Кто использует |
 |---|---|---|
 | `data/styles.ts` | 14 стилей бонсай + SEO-тексты + `allStylesData` + хелперы | сервер (sitemap), страницы, `StyleGuide`, `Breadcrumb` |
-| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedBonsaiInProgress` | сервер и клиент |
+| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedBonsaiInProgress`, `NormalizedArticleSummary`, `NormalizedArticle` | сервер и клиент |
 | `types/filter.ts` | `FilterItem { id, label, count }` | `useBonsaiFilters`, `SelectFilter`, `BonsaiCatalog` |
-| `utils/slugify.ts` | `slugify()`, `makeUniqueSlug()` | только сервер (`bonsai.ts`) |
+| `utils/slugify.ts` | `slugify()`, `makeUniqueSlug()` | только сервер (`bonsai.ts`, `article.ts`) |
 | `utils/contentful-image.ts` | `contentfulImageUrl()` — параметры Contentful Images API | только клиент (компоненты, страницы) |
+| `utils/format-date.ts` | `formatLongDate()` — `11 January 2026` из ISO-даты | только клиент (`ArticleCard`, `articles/[slug]`) |
 
 Хелперы `styles.ts`:
 
@@ -169,7 +179,7 @@ app/app.vue                <NuxtLayout><NuxtPage/></NuxtLayout> + глобаль
 └── app/layouts/default.vue
     ├── .skip-link         «Skip to content» → #main-content
     ├── <Header>           статичный <picture> (mobile/tablet/desktop webp) + название шрифтом misaki
-    ├── <Navigation>       5 ссылок + декоративные иконки
+    ├── <Navigation>       6 ссылок + декоративные иконки; на ≤767 px — бургер и выезжающая панель
     └── #main-content.content
         ├── <Breadcrumb>   строится из route.path + генерирует BreadcrumbList JSON-LD
         ├── decor-icon.svg ×2 (opacity .05, position absolute)

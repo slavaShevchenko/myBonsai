@@ -115,7 +115,7 @@ PORT=3112 node .output/server/index.mjs > /tmp/mb.log 2>&1 & SRV=$!
 sleep 6
 
 # Статусы маршрутов
-for p in / /bonsai /bonsai/style/moyogi /bonsai/style/nope /services /gallery /contacts /api/bonsai-in-progress /llms.txt; do
+for p in / /bonsai /bonsai/style/moyogi /bonsai/style/nope /articles "/articles?page=2" /articles/nope /services /gallery /contacts /api/bonsai-in-progress /api/articles /llms.txt; do
   printf "%-28s %s\n" "$p" "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3112$p")"
 done
 
@@ -134,6 +134,9 @@ kill $SRV
 /bonsai                      200
 /bonsai/style/moyogi         200
 /bonsai/style/nope           404
+/articles                    200
+/articles?page=2             200 (или 404, если статей меньше 10)
+/articles/nope               404
 /services                    200
 /gallery                     200
 /contacts                    200
@@ -141,6 +144,8 @@ kill $SRV
 /favicon.svg                 200
 /api/nonexistent             404
 /api/bonsai-in-progress      200  {"items":[…]}  ← записи типа bonsaiInProgress (на 23.11.2026 одна)
+/api/articles                200  {"items":[…]}  ← записи типа articles, без поля text
+/api/articles/nope           404
 /robots.txt                  200
 /sitemap.xml                 404   (ожидаемо — sitemap переименован)
 /main-sitemap.xml            200
@@ -153,11 +158,18 @@ Allow: /
 Sitemap: https://my-bonsai.eu/main-sitemap.xml
 # END nuxt-robots
 
-sitemap URL count: 51      (32 дерева + 14 стилей + 5 статических страниц)
+sitemap URL count: 52 + N  (32 дерева + 14 стилей + 6 статических страниц + N статей)
 ```
 
-Количество деревьев в CMS меняется, поэтому сверять нужно не абсолютное число, а структуру:
-`<loc>` = деревья + 14 стилей + 5 статических страниц, и `/sitemap.xml` обязан отдавать 404.
+Количество деревьев и статей в CMS меняется, поэтому сверять нужно не абсолютное число,
+а структуру: `<loc>` = деревья + 14 стилей + N статей + 6 статических страниц, и
+`/sitemap.xml` обязан отдавать 404.
+
+`/api/articles` ведёт себя как `/api/bonsai-in-progress`: фетчер глотает любую ошибку
+Contentful и возвращает `[]`, поэтому ответ `200 {"items":[]}` — норма, если тип `articles`
+в CMS ещё не создан или статьи не опубликованы. `/articles` при этом отдаёт 200 с пустым
+состоянием, а блок «Latest Articles» на главной не рендерится. На число `<loc>` пустой
+раздел добавляет ровно один URL — сам `/articles` (его модуль находит как статический маршрут).
 
 То же с `/api/bonsai-in-progress`: элементов столько, сколько **опубликованных** записей типа
 `bonsaiInProgress` (не больше трёх — `limit: 3`). Ответ `200 {"items":[]}` тоже норма —
@@ -419,6 +431,8 @@ va.vercel-scripts.com/v1/speed-insights/script.js
 | Данные | TTL | Где задан |
 |---|---|---|
 | Деревья | 5 минут | `server/utils/bonsai.ts` |
+| Анонсы «в работе» | 5 минут | `server/utils/bonsai-in-progress.ts` |
+| Статьи | 5 минут | `server/utils/article.ts` |
 | Главная, галерея, услуги, контакты | 15 минут | `page.ts`, `gallery.ts`, `services.ts`, `contacts.ts` |
 
 Кэш `defineCachedFunction` живёт в процессе. На serverless каждый инстанс греет свой кэш
@@ -437,6 +451,8 @@ va.vercel-scripts.com/v1/speed-insights/script.js
 | Все страницы отдают 500 | нет `.env` с токенами Contentful | задать `NUXT_CONTENTFUL_SPACE` и `NUXT_CONTENTFUL_ACCESS_TOKEN` |
 | Контент изменился в CMS, а сайт старый | кэш 5–15 минут | подождать или перезапустить сервер |
 | `/sitemap.xml` 404 | так задумано | использовать `/main-sitemap.xml` |
+| `/articles` пустой, хотя статья есть в CMS | запись не опубликована, или тип `articles` создан с другими id полей | в CMS нажать Publish; сверить id полей со схемой в [`content-model.md`](content-model.md) (`title`, `image`, `text`, `description`) |
+| В тексте статьи пропал список или другой блок | `nodeType` не совпадает с константой `BLOCKS`/`INLINES` — список это `unordered-list`, а не `ul` | брать структуру из реального ответа Contentful, неизвестные узлы рендерер молча выбрасывает |
 | Страница стиля не находится, хотя стиль есть в CMS | `fields.style` не совпадает ни с одним из 14 `title` в `shared/data/styles.ts` | привести значение к одному из допустимых |
 | URL дерева изменился и старый даёт 404 | слаги вычисляются из `title` | переименование дерева меняет URL — нужен 301 в `routeRules`, см. «Миграция URL» |
 | `TS2322` на `order: 'sys.createdAt'` | SDK типизирует `order` как массив | писать `order: ['sys.createdAt']` |

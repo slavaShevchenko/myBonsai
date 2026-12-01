@@ -33,17 +33,18 @@ server/utils/*.ts     fetch + нормализация + defineCachedFunction (5
 server/api/*.get.ts   тонкие HTTP-обработчики
       │  (useFetch с явным key → SSR payload)
       ▼
-app/composables/*.ts  useBonsais, useBonsai, useBonsaiInProgress, useGallery, useServices, useContacts, useMainPage
+app/composables/*.ts  useBonsais, useBonsai, useBonsaiInProgress, useArticles, useArticle, useGallery, useServices, useContacts, useMainPage
       │
       ▼
 app/pages/*.vue       useHead (SEO) + логика страницы
       │
       ▼
-app/components/*.vue  BonsaiCatalog / BonsaiCard / BonsaiShowcase / SelectFilter / RichText / ImageLightbox …
+app/components/*.vue  BonsaiCatalog / BonsaiCard / BonsaiShowcase / ArticleCard / ArticleShowcase /
+                      SelectFilter / RichText / ImageLightbox …
 ```
 
 Общий код клиента и сервера — в `shared/` (алиас `#shared`): данные стилей, типы, slugify,
-хелпер для URL изображений Contentful.
+хелпер для URL изображений Contentful и форматтер дат.
 
 ## Ключевые команды
 
@@ -62,15 +63,18 @@ curl'ом (см. [`operations.md`](operations.md)).
 `eslint.config.mjs` импортируется из `.nuxt/`, поэтому на свежем клоне перед `npm run lint`
 нужно один раз выполнить `npm run dev` или `npm run build`.
 
-## Проверенные факты (сборка от 22.11.2026)
+## Проверенные факты (сборка от 01.12.2026)
 
 - `npm run lint` → `0 errors, 20 warnings`; `npm run typecheck` → чисто, exit 0.
-- `npm run build` завершается успешно, объём `.output` ≈ 24.2 MB.
-- Все маршруты отдают ожидаемые коды: `/`, `/bonsai`, `/bonsai/style/moyogi`, `/services`,
-  `/gallery`, `/contacts`, `/llms.txt` → **200**; `/bonsai/style/nope` и любой неизвестный
+- `npm run build` завершается успешно, объём `.output` ≈ 24.3 MB.
+- Все маршруты отдают ожидаемые коды: `/`, `/bonsai`, `/bonsai/style/moyogi`, `/articles`,
+  `/articles?page=2`, `/services`, `/gallery`, `/contacts`, `/llms.txt` → **200**;
+  `/bonsai/style/nope`, `/articles/nope`, `/articles?page=` вне диапазона и любой неизвестный
   путь → **404**.
-- В `/main-sitemap.xml` **51 URL** = 32 дерева + 14 страниц стилей + 5 статических страниц
-  (`/`, `/bonsai`, `/services`, `/gallery`, `/contacts` — их добавляет сам `@nuxtjs/sitemap`).
+- В `/main-sitemap.xml` **52 URL** = 32 дерева + 14 страниц стилей + 6 статических страниц
+  (`/`, `/bonsai`, `/articles`, `/services`, `/gallery`, `/contacts` — их добавляет сам
+  `@nuxtjs/sitemap`). Страницы статей добавятся, когда в Contentful появится тип `articles`
+  и первые опубликованные записи — пока их **0**.
 - `/sitemap.xml` → **404** (sitemap намеренно переименован в `main-sitemap.xml`).
 - `<title>` страницы дерева: `Abies Nordmanniana | My Bonsai` — двойного суффикса нет.
 - `/robots.txt` генерируется модулем и содержит `Sitemap: https://my-bonsai.eu/main-sitemap.xml`.

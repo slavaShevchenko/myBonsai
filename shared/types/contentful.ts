@@ -1,3 +1,5 @@
+import type { Document as RichTextDocument } from '@contentful/rich-text-types'
+
 export interface NormalizedImage {
   id: string
   url: string
@@ -26,4 +28,21 @@ export interface NormalizedBonsaiInProgress {
   id: string
   title: string
   images: NormalizedImage[]
+}
+
+// Статья без тела: список, блок на главной и «Other articles» не должны тащить
+// в payload весь rich text каждой записи.
+export interface NormalizedArticleSummary {
+  id: string
+  title: string
+  slug: string
+  image: NormalizedImage | null
+  excerpt: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface NormalizedArticle extends NormalizedArticleSummary {
+  // Rich Text документ Contentful, рендерится компонентом RichText.vue
+  text: RichTextDocument | null
 }

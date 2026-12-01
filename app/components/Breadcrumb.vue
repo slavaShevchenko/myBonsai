@@ -75,6 +75,20 @@ const items = computed<BreadcrumbItem[]>(() => {
     return [{ label: 'Bonsai Collection' }]
   }
 
+  if (parts[0] === 'articles') {
+    // Страница статьи: /articles/slug. Название берётся из route.meta.breadcrumbTitle,
+    // который заполняет inline middleware страницы — иначе в SSR-HTML попал бы slug.
+    if (parts[1]) {
+      return [
+        { label: 'Articles', to: '/articles' },
+        { label: (route.meta.breadcrumbTitle as string) || parts[1] },
+      ]
+    }
+
+    // Список: /articles (в том числе /articles?page=N — query в крошках не участвует)
+    return [{ label: 'Articles' }]
+  }
+
     // Статические страницы: /services, /gallery, /contacts
   const firstSegment = parts[0]
   const staticLabel = firstSegment ? staticPages[firstSegment] : undefined

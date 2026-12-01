@@ -11,6 +11,8 @@ const props = defineProps<{
   document: any
 }>()
 
+const config = useRuntimeConfig()
+
 // Экранирование значений атрибутов (защита от выхода из alt="" и href="")
 function escapeAttr(value: string): string {
   return value
@@ -39,6 +41,19 @@ function isSafeUrl(url: string): boolean {
   }
 }
 
+// Внутренние ссылки (относительные и на собственный домен) открываются в той же вкладке:
+// target="_blank" на своей же странице ломает переход и обесценивает внутреннюю
+// перелинковку. Внешние — как раньше, в новой вкладке и с rel="noopener".
+function isInternalUrl(url: string): boolean {
+  if (url.startsWith('/') && !url.startsWith('//')) return true
+
+  try {
+    return new URL(url).origin === new URL(config.public.siteUrl).origin
+  } catch {
+    return false
+  }
+}
+
 const html = computed(() => {
   if (!props.document) return ''
 
@@ -55,7 +70,8 @@ const html = computed(() => {
         const url = node.data.uri || ''
         const text = escapeHtml(node.content.map((c: any) => c.value).join(''))
         if (!isSafeUrl(url)) return text
-        return `<a href="${escapeAttr(url)}" target="_blank" rel="noopener">${text}</a>`
+        const attrs = isInternalUrl(url) ? '' : ' target="_blank" rel="noopener"'
+        return `<a href="${escapeAttr(url)}"${attrs}>${text}</a>`
       },
     },
   }

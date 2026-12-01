@@ -15,6 +15,12 @@
       :items="inProgressBonsais"
     />
 
+    <ArticleShowcase
+      title="Latest Articles"
+      intro="Care guides and notes from our nursery: watering and feeding through the seasons, pruning and wiring, repotting and soil mixes, and what outdoor bonsai need to get through an Irish or European winter."
+      :items="latestArticles"
+    />
+
     <div v-if="pending" class="page-loader">Loading...</div>
 
     <RichText v-else-if="page?.text" :document="page.text" />
@@ -110,6 +116,12 @@ useHead({
 // тогда items пустой и блок не рендерится; ронять из-за этого главную нельзя.
 const { data: inProgressData } = await useBonsaiInProgress()
 const inProgressBonsais = computed(() => inProgressData.value?.items ?? [])
+
+// Блок статей. /api/articles уже отдаёт список от новой статьи к старой, поэтому здесь
+// только slice. Типа articles в Contentful может ещё не быть — тогда items пустой, секция
+// не рендерится, и ронять из-за этого главную нельзя (тот же приём, что у анонса выше).
+const { data: articlesData } = await useArticles()
+const latestArticles = computed(() => (articlesData.value?.items ?? []).slice(0, 3))
 </script>
 
 <style scoped>
