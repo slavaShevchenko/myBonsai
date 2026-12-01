@@ -2,7 +2,7 @@
   <NuxtLink :to="`/articles/${article.slug}`" class="article-card">
     <div v-if="article.image" class="article-card__image">
       <img
-        :src="contentfulImageUrl(article.image.url, { w: 800, h: 600, fit: 'crop' })"
+        :src="contentfulImageUrl(article.image.url, { w: 800, h: 600 })"
         :alt="article.title"
         loading="lazy"
       >
@@ -53,10 +53,12 @@ defineProps<{
   overflow: hidden;
 }
 
+/* contain, а не cover: обложка статьи показывается целиком — кадрирование по центру
+   обрезало середину вертикальных фото. Бокс остаётся 4:3, чтобы сетка была ровной. */
 .article-card__image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
