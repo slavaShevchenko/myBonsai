@@ -16,11 +16,18 @@
       :availability-options="availabilityOptions"
       :empty-message="`No ${styleData.title} bonsai found matching your filters`"
     />
+
+    <div class="style-articles">
+      <ArticleShowcase
+        :items="relatedArticles"
+        :title="`Articles About ${styleData.title} Bonsai`"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { NormalizedBonsai } from '#shared/types/contentful'
+import type { NormalizedArticleSummary, NormalizedBonsai } from '#shared/types/contentful'
 import { getStyleBySlug } from '#shared/data/styles'
 
 const route = useRoute()
@@ -86,6 +93,11 @@ const {
   availabilityOptions,
   filteredBonsais,
 } = useBonsaiFilters(allBonsais, { fixedStyle: slug })
+
+// Подборка статей не должна ронять страницу стиля: при ошибке или пустом ответе
+// ArticleShowcase просто не отрисуется, каталог останется на месте.
+const { data: articlesData } = await useArticlesByStyle(slug)
+const relatedArticles = computed<NormalizedArticleSummary[]>(() => articlesData.value?.items ?? [])
 </script>
 
 <style scoped>
@@ -108,12 +120,21 @@ const {
   color: var(--text-muted, #666);
 }
 
+/* Зазор задаём обёрткой, а не классом на ArticleShowcase: у витрины свой scoped
+   shorthand margin, и спор двух одноклассовых селекторов решил бы порядок чанков. */
+.style-articles {
+  margin-top: 60px;
+}
+
 @media (max-width: 767px) {
   .style-title {
     font-size: 32px;
   }
   .style-description {
     font-size: 16px;
+  }
+  .style-articles {
+    margin-top: 40px;
   }
 }
 </style>

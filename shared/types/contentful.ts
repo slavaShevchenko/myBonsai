@@ -45,4 +45,7 @@ export interface NormalizedArticleSummary {
 export interface NormalizedArticle extends NormalizedArticleSummary {
   // Rich Text документ Contentful, рендерится компонентом RichText.vue
   text: RichTextDocument | null
+  // Слаги стилей, на страницы которых статья ссылается в своём тексте.
+  // В списках не нужны, поэтому живут только здесь, а не в NormalizedArticleSummary.
+  styles: string[]
 }

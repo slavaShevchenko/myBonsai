@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` + `useArticles()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
 | `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
-| `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
+| `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` + `useArticlesByStyle(slug)` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
 | `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` | `{название дерева} \| My Bonsai` | 404 |
 | `/articles` | `pages/articles/index.vue` | `useArticles()` | `Bonsai Articles, Care Guides & Growing Tips \| My Bonsai` | 500 (API), 404 (`?page=` вне диапазона) |
 | `/articles/:slug` | `pages/articles/[slug].vue` | `useArticle(slug)` + `useArticles()` (блок «Other Articles») | `{заголовок статьи} \| My Bonsai` | 404 |
@@ -150,10 +150,20 @@ const styleData = computed(() => getStyleBySlug(slug.value))
   <p>{{ styleData.description }}</p>
 </div>
 <BonsaiCatalog ... :empty-message="`No ${styleData.title} bonsai found matching your filters`" />
+<div class="style-articles">
+  <ArticleShowcase :items="relatedArticles" :title="`Articles About ${styleData.title} Bonsai`" />
+</div>
 ```
 
 Данные стиля берутся **из кода** (`getStyleBySlug`), а не из CMS. Неизвестный slug →
 `createError({ statusCode: 404 })` **до** какого-либо запроса к API.
+
+Под каталогом — блок релевантных статей (`/api/articles/by-style/:slug`, не больше 6, свежие
+сверху). Релевантность не хранится в CMS: статья попадает на страницу стиля, если в её rich text
+есть ссылка на этот стиль (см. `docs/content-model.md`). Пустая подборка блок просто прячет —
+`v-if` внутри `ArticleShowcase`, поэтому каталог не страдает. Отступ сверху задаёт обёртка
+`.style-articles`, а не класс на витрине: у `ArticleShowcase` собственный scoped `margin`,
+и победитель в споре двух одноклассовых селекторов зависел бы от порядка чанков.
 
 SEO-заголовок формируется хитро: `metaTitle` в `styles.ts` уже содержит `| My Bonsai`,
 а `titleTemplate` добавил бы его ещё раз, поэтому страница обрезает суффикс регуляркой:
@@ -162,7 +172,9 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
 (styleData.value?.metaTitle ?? '').replace(/\s*\|\s*My Bonsai$/, '')
 ```
 
-`ItemList` JSON-LD на страницах стилей **не** генерируется (только на `/bonsai`).
+`ItemList` JSON-LD на страницах стилей **не** генерируется (только на `/bonsai`) — ни для
+деревьев, ни для блока статей: те же статьи уже размечены на `/articles`, а дублировать
+`ItemList` на 14 страницах незачем. Блок статей работает как внутренние ссылки.
 
 ## `/bonsai/:slug` — карточка дерева
 

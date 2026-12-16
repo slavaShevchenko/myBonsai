@@ -1,11 +1,14 @@
 import type { NormalizedArticle, NormalizedArticleSummary } from '#shared/types/contentful'
 import type { Block, Document as RichTextDocument, Inline, Text } from '@contentful/rich-text-types'
-import { BLOCKS } from '@contentful/rich-text-types'
+import { BLOCKS, INLINES } from '@contentful/rich-text-types'
 import { useContentful, normalizeImage, type RawImage, type Entry } from './contentful'
 import { makeUniqueSlug } from '#shared/utils/slugify'
+import { getStyleBySlug } from '#shared/data/styles'
 
 const CONTENT_TYPE = 'articles'
 const EXCERPT_LENGTH = 160
+// 6 карточек — два полных ряда сетки 3×2 на странице стиля.
+const STYLE_ARTICLES_LIMIT = 6
 
 // Первый непустой абзац rich text — короткое описание статьи для карточек и meta description.
 type RichTextChild = Block | Inline | Text
@@ -32,6 +35,36 @@ function truncate(text: string, maxLength: number): string {
   const boundary = cut.lastIndexOf(' ')
   const head = boundary > 0 ? cut.slice(0, boundary) : cut
   return `${head.replace(/[\s,.;:!?'"]+$/, '')}…`
+}
+
+// Привязка «статья → стиль» берётся из самого текста: отдельного поля в Contentful для неё
+// нет, зато редактор и так ставит ссылки на страницы стилей. Работают и абсолютные, и
+// относительные URL. Slug сверяем со stylesData — битая или внешняя ссылка привязку не создаёт.
+const STYLE_LINK_PATTERN = /\/bonsai\/style\/([a-z0-9-]+)/i
+
+function styleSlugFromUri(uri: unknown): string | null {
+  if (typeof uri !== 'string') return null
+
+  const slug = uri.match(STYLE_LINK_PATTERN)?.[1]?.toLowerCase()
+  return slug && getStyleBySlug(slug) ? slug : null
+}
+
+function collectStyleSlugs(node: RichTextChild, found: Set<string>): void {
+  // hyperlink — inline-узел, поэтому константа из INLINES, а не из BLOCKS.
+  if (node.nodeType === INLINES.HYPERLINK && 'data' in node) {
+    const slug = styleSlugFromUri(node.data.uri)
+    if (slug) found.add(slug)
+  }
+
+  if ('content' in node) {
+    for (const child of node.content) collectStyleSlugs(child, found)
+  }
+}
+
+function extractStyleSlugs(document: RichTextDocument | null): string[] {
+  const found = new Set<string>()
+  for (const block of document?.content ?? []) collectStyleSlugs(block, found)
+  return [...found]
 }
 
 // SDK типизирует fields как юнион всех возможных типов поля Contentful, поэтому строку
@@ -63,6 +96,7 @@ function normalizeArticle(entry: Entry, includes: RawImage[]): Omit<NormalizedAr
     image,
     text,
     excerpt: truncate(source, EXCERPT_LENGTH),
+    styles: extractStyleSlugs(text),
     createdAt: entry.sys.createdAt,
     updatedAt: entry.sys.updatedAt,
   }
@@ -111,21 +145,40 @@ export async function fetchArticleBySlug(slug: string): Promise<NormalizedArticl
 }
 
 // Список без тела статьи: rich text всех записей не должен попадать ни в payload главной,
-// ни в payload /articles. map() перед sort() заодно страхует закэшированный массив от
-// сортировки на месте. Возвращает от новой статьи к старой — в отличие от fetchArticles,
-// где порядок возрастает ради детерминированных слагов.
+// ни в payload /articles, ни в подборку на странице стиля.
+function toSummary(article: NormalizedArticle): NormalizedArticleSummary {
+  return {
+    id: article.id,
+    title: article.title,
+    slug: article.slug,
+    image: article.image,
+    excerpt: article.excerpt,
+    createdAt: article.createdAt,
+    updatedAt: article.updatedAt,
+  }
+}
+
+// От новой статьи к старой — в отличие от fetchArticles, где порядок возрастает ради
+// детерминированных слагов. map() перед sort() заодно страхует закэшированный массив от
+// сортировки на месте.
 export async function fetchArticleSummaries(): Promise<NormalizedArticleSummary[]> {
   const articles = await fetchArticles()
 
   return articles
-    .map((article) => ({
-      id: article.id,
-      title: article.title,
-      slug: article.slug,
-      image: article.image,
-      excerpt: article.excerpt,
-      createdAt: article.createdAt,
-      updatedAt: article.updatedAt,
-    }))
+    .map(toSummary)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+// Подборка для страницы стиля: статьи, которые ссылаются на этот стиль, свежие сверху.
+// filter() возвращает копию, поэтому сортировка не трогает закэшированный массив.
+// Пустой результат нормален — блок на странице просто не отрисуется.
+export async function fetchArticlesByStyle(styleSlug: string): Promise<NormalizedArticleSummary[]> {
+  const articles = await fetchArticles()
+  const slug = styleSlug.toLowerCase()
+
+  return articles
+    .filter((article) => article.styles.includes(slug))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, STYLE_ARTICLES_LIMIT)
+    .map(toSummary)
 }
