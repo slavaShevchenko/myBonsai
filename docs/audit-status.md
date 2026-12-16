@@ -50,7 +50,7 @@
 | 2.4 | Неконсистентная обработка ошибок в API | 🟡 | Списковые эндпоинты больше не возвращают `{success:false}` — ошибка Contentful приводит к 500, а страницы ловят `error.value` и бросают `createError({500})`. Осталась несогласованность формы ответа: `{items}` у списков против `{success:true, item}` у детального |
 | 2.5 | Тестовый эндпоинт `test-contentful.ts` | ✅ | Файл удалён |
 | 2.6 | `siteUrl` по умолчанию = `localhost:3000` | ✅ | Default в `nuxt.config.ts` — `https://my-bonsai.eu` |
-| 2.7 | Искусственная задержка лоадера 200+200 мс | ❌ | Без изменений в `app/plugins/loader.client.ts`: `await new Promise(r => setTimeout(r, 200))` в `beforeEach` и `setTimeout(..., 200)` в `afterEach`. Каждая клиентская навигация ≥400 мс |
+| 2.7 | Искусственная задержка лоадера 200+200 мс | ❌ | Сами задержки на месте (200 мс в `beforeEach` + 200 мс перед скрытием), каждая клиентская навигация ≥400 мс. Но 16.12.2026 исправлен **момент** скрытия: вместо `router.afterEach` — `page:loading:end` (+ `vue:error` / `app:error`). Раньше оверлей снимался до того, как новая страница отрисована, и показывал старую |
 | 2.8 | `Navigation.vue` на `<div>` вместо `<nav>`/списка | ⚠️ | Частично (01.12.2026, мобильное меню): корень теперь `<nav id="site-menu" aria-label="Main">`, но пункты по-прежнему `<div class="navigation__item">`, списка `<ul>/<li>` нет |
 | 2.9 | `StyleData` не импортируется в `styles.ts` | ✅ | Интерфейс `StyleData` объявлен прямо в `shared/data/styles.ts` |
 | 2.10 | `useLoaderStore` экспортирует лишнее | ✅ | Возвращаются только `isLoading` и `setLoader`; `loaderState` остался внутренним |

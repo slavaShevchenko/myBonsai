@@ -199,8 +199,19 @@ Detail: [`docs/seo.md`](docs/seo.md).
 - `app/plugins/loader.client.ts` adds a deliberate **200 ms delay before and 200 ms after every
   client-side navigation** to show the fullscreen loader. This is known and intentionally
   un-fixed for now — do not "optimize" it without asking.
+  ⚠️ The overlay is hidden from **`page:loading:end`**, *not* from `router.afterEach` (fixed
+  16.12.2026 — do not revert). `afterEach` fires when the route is confirmed, but the new page's
+  `async setup` (`await useFetch`) is still pending, and Suspense keeps the **old** page on screen
+  until it resolves — so the loader lifted to reveal the page the user had just left.
+  `page:loading:end` is called from that same Suspense's `onResolve`, i.e. after the new page has
+  rendered (Nuxt's own `useLoadingIndicator` uses exactly this pair). `vue:error` / `app:error`
+  hide it too: a page that throws `createError` never reaches `onResolve`, and the overlay must
+  not stay forever on top of `error.vue`. One shared `hideTimer` is cleared on show, so a stale
+  timeout cannot lift the overlay in the middle of the next navigation.
 - `app/stores/loader.ts` starts with `loaderState = true`, so the overlay is visible during the
-  first paint until the router's first `afterEach`.
+  first paint. On that first (hydrating) navigation it is lifted by `router.afterEach` guarded
+  with `nuxtApp.isHydrating` — the SSR HTML is already in the DOM there, so waiting for
+  `page:loading:end` would only delay it.
 - Changing the style dropdown **navigates** (`router.push('/bonsai/style/…')`) rather than
   filtering in place. `bonsai/style/[slug].vue` therefore reads `route.params.slug` through a
   `computed`, so style→style navigation does not remount the page.
@@ -260,6 +271,17 @@ Detail: [`docs/seo.md`](docs/seo.md).
   `fetchArticleSummaries()` also flips the order to newest-first (`fetchArticles()` must stay
   ascending by `sys.createdAt` for deterministic slug assignment) and maps before sorting, so
   the cached array is never mutated in place.
+- **Style pages carry a related-articles block** (added 16.12.2026) fed by
+  `/api/articles/by-style/:slug` — max 6, newest-first, no `ItemList` (those articles are already
+  marked up on `/articles`). Relevance is **not** stored in the CMS: `normalizeArticle()` derives
+  `styles: string[]` from the `hyperlink` nodes in the body (`INLINES.HYPERLINK` — a hyperlink is
+  an *inline*, `BLOCKS.HYPERLINK` does not exist) matching `/bonsai/style/<slug>`, each slug
+  validated against `stylesData`. Deleting a style link from an article removes that article from
+  the style page. `styles` deliberately stays off `NormalizedArticleSummary`, so the shared
+  `articles` payload does not grow.
+  ⚠️ `useArticlesByStyle(slug)` must keep **both** its url and its `key` as **getters**: the style
+  page is not remounted on style→style navigation, and a static `key` would keep showing the
+  previous style's articles.
 - **Article pagination lives in the query** (`?page=N`, 9 per page) and must stay there:
   each slice is a crawlable URL with a self-referencing canonical, and the links are real
   `<NuxtLink>`s, not buttons. Junk params (`?page=abc`, `?page=0`) fall back to page 1 and are

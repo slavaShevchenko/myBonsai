@@ -71,6 +71,7 @@ Contentful напрямую и не получает токены.
 | `GET /api/bonsai-in-progress` | `bonsai-in-progress.get.ts` | `{ items: NormalizedBonsaiInProgress[] }` | — (сбой → пустой список) |
 | `GET /api/articles` | `articles.get.ts` | `{ items: NormalizedArticleSummary[] }` | — (сбой → пустой список) |
 | `GET /api/articles/:slug` | `articles/[slug].get.ts` | `{ success: true, item: NormalizedArticle }` | `400` без slug, `404` если не найдено |
+| `GET /api/articles/by-style/:slug` | `articles/by-style/[slug].get.ts` | `{ items: NormalizedArticleSummary[] }`, не больше 6 | `400` без slug (неизвестный стиль → пустой список) |
 | `GET /api/main-page` | `main-page.get.ts` | `{ page: {id,text} \| null }` | — |
 | `GET /api/gallery` | `gallery.get.ts` | `{ items }` | — |
 | `GET /api/services` | `services.get.ts` | `{ items }` | — |
@@ -90,6 +91,13 @@ Contentful напрямую и не получает токены.
 `fetchArticleSummaries()` и не содержит `text`, иначе rich text всех статей уезжал бы в
 payload главной, где показываются три карточки.
 
+`/api/articles/by-style/:slug` — третий вариант ответа: те же `NormalizedArticleSummary`, но
+только подборка для одной страницы стиля (`fetchArticlesByStyle()`, не больше 6, свежие сверху).
+Статический сегмент `by-style` radix-роутер ранжирует выше динамического, поэтому с
+`/api/articles/:slug` маршрут не конфликтует. Отдельный эндпоинт вместо поля `styles` в общем
+списке выбран затем, чтобы payload главной и `/articles` не тащил данные, нужные только
+страницам стилей.
+
 ### 3. `app/composables/` — клиентский доступ к API
 
 Тонкие обёртки над `useFetch`. Главная деталь — **явный `key`**:
@@ -101,6 +109,7 @@ payload главной, где показываются три карточки.
 | `useBonsaiInProgress()` | `/api/bonsai-in-progress` | `bonsai-in-progress` |
 | `useArticles()` | `/api/articles` | `articles` |
 | `useArticle(slug)` | `/api/articles/:slug` | `article-${slug}`, `watch: false` |
+| `useArticlesByStyle(slug)` | `/api/articles/by-style/:slug` | `articles-by-style-${slug}` — и `key`, и url геттерами |
 | `useMainPage()` | `/api/main-page` | `main-page` |
 | `useGallery()` | `/api/gallery` | `gallery` |
 | `useServices()` | `/api/services` | `services` |
@@ -113,6 +122,13 @@ payload главной, где показываются три карточки.
 поэтому на главной обработчик `/api/bonsais` отрабатывает дважды: один вызов делает сама
 страница (блок «Latest Additions»), второй — `<StyleGuide>` (счётчики стилей). Это дёшево:
 запрос локальный, а данные приходят из `defineCachedFunction`.
+
+`useArticlesByStyle(slug)` — единственный композабл с **реактивным** ключом: и url, и `key`
+переданы геттерами. Причина в том, что страница стиля не пересоздаётся при переходе стиль→стиль
+(тот же route record, `route.params.slug` читается через `computed`), а строковый `key` `useFetch`
+вычисляет один раз в `setup`. Nuxt 4 геттер поддерживает: `useAsyncData` ставит вотчер на ключ
+и перезапускает запрос при его смене. Со статическим ключом подборка статей осталась бы от
+прошлого стиля.
 
 Отдельно стоят два композабла, не связанных с API:
 
@@ -166,8 +182,19 @@ getAllStyles()            // → StyleData[]             (14 элементов)
 1. `router.beforeEach` → `loaderStore.setLoader(true)` → **искусственная пауза 200 мс**.
 2. Страница вызывает `useFetch`; если payload с таким `key` уже есть — берётся из кэша Nuxt,
    иначе идёт настоящий HTTP-запрос к `/api/*`.
-3. `router.afterEach` → ещё **200 мс** → `setLoader(false)`.
-4. `<Loading>` показывается поверх всего (`position: fixed`, `z-index: 999`) с `Transition name="fade"`.
+3. Новая страница рендерится **под оверлеем**: `<Suspense>` внутри `<NuxtPage>` не снимает старую
+   страницу, пока `async setup` новой не завершится.
+4. `page:loading:end` — Nuxt вызывает его из `onResolve` того же Suspense, то есть уже **после**
+   рендера новой страницы, — ещё **200 мс** → `setLoader(false)`. По `vue:error` / `app:error`
+   оверлей снимается без ожидания рендера: страница, бросившая `createError`, до `onResolve` не
+   доходит, а висеть поверх `error.vue` он не должен. На первом экране (гидратация) скрывает
+   `router.afterEach` под флагом `nuxtApp.isHydrating` — SSR-HTML к этому моменту уже в DOM.
+5. `<Loading>` показывается поверх всего (`position: fixed`, `z-index: 999`) с `Transition name="fade"`.
+
+Скрывать лоадер по `router.afterEach` на обычных переходах **нельзя** (так было до 16.12.2026):
+afterEach срабатывает в момент подтверждения маршрута, когда данные новой страницы ещё грузятся,
+и оверлей обнажал старую страницу. На этом же паре хуков (`page:loading:start` / `page:loading:end`)
+работает штатный `useLoadingIndicator`.
 
 Итого каждая клиентская навигация занимает минимум ~400 мс даже при мгновенных данных.
 Это осознанное поведение (см. [`audit-status.md`](audit-status.md), пункт 2.7).
@@ -200,7 +227,7 @@ app/app.vue                <NuxtLayout><NuxtPage/></NuxtLayout> + глобаль
 
 | Файл | Что делает |
 |---|---|
-| `app/plugins/loader.client.ts` | Хуки роутера, управляющие лоадером (только клиент) |
+| `app/plugins/loader.client.ts` | Лоадер (только клиент): `router.beforeEach` показывает, `page:loading:end` / `vue:error` / `app:error` скрывают |
 | `app/stores/loader.ts` | Pinia-стор: внутреннее `loaderState` (стартует с `true`) + наружу `isLoading` и `setLoader()` |
 
 Ручной плагин `app/plugins/vercel.client.ts` **удалён 22.11.2026**: он дублировал SDK,
