@@ -203,12 +203,18 @@ Canonical есть на всех страницах и всегда указыв
 
 ### 5. `Organization` — `app/composables/useOrganizationJsonld.ts`
 
-Вызывается в двух местах с разным результатом:
+Вызывается в трёх местах с разным результатом:
 
 | Где | Аргумент | Что получается |
 |---|---|---|
 | `/` (`index.vue`) | нет | `name`, `url`, `logo`, `sameAs: []`, **без** `contactPoint` |
 | `/contacts` | `contacts` из CMS | + `contactPoint` (телефон и/или email) + `sameAs` (Instagram, WhatsApp) |
+| `/bonsai/:slug` | `contacts` из CMS | то же, что на `/contacts`: рядом с `Product` стоит полная Organization |
+
+На карточке дерева Organization появилась 19.12.2026 вместе с блоком `<BonsaiContacts>`:
+страница открыто показывает телефон, email, WhatsApp и Instagram, и разметка обязана
+соответствовать тому, что на странице есть. Заодно `telephone` в `contactPoint`
+(`+353873395697`) совпал с href видимой кнопки `tel:+353873395697`.
 
 ```jsonc
 {
@@ -226,13 +232,16 @@ Canonical есть на всех страницах и всегда указыв
 ```
 
 Контакты распознаются по подстрокам в `fields.type`: `phone`, `mail`, `instagram`, `whatsapp`.
-Эвристика **продублирована** с `contactHref()` из `contacts.vue` — при изменении правил
-править нужно оба файла.
+С 19.12.2026 композабл зовёт `contactPhone()` и `contactHref()` из
+`shared/utils/contact-link.ts` — те же функции, что строят видимые ссылки на `/contacts` и в
+`<BonsaiContacts>`, поэтому правила лежат в одном месте и `telephone` в разметке совпадает с
+href кнопки (закрыт пункт N7 в [`audit-status.md`](audit-status.md)).
 
 ⚠️ Композабл вычисляет `jsonLd` как `computed`, но в `useHead` передаёт
 `innerHTML: JSON.stringify(jsonLd.value)` — то есть значение снимается один раз при setup.
-Реактивность теряется. На `/contacts` это безопасно, потому что вызов идёт после
-`await useContacts()`. Если перенести вызов выше — в разметку попадёт пустой Organization.
+Реактивность теряется. На `/contacts` и на `/bonsai/:slug` это безопасно, потому что вызов
+идёт после `await useContacts()`. Если перенести вызов выше — в разметку попадёт пустой
+Organization.
 
 ### 6. `Article` — `app/pages/articles/[slug].vue` через `useJsonld()`
 
@@ -369,10 +378,16 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 | `/articles/:slug` | 3 другие `/articles/{slug}` | блок «Other Articles» внизу статьи |
 | `/articles/:slug` | `/articles` | «← Back to articles» |
 | `/bonsai/:slug` | страница стиля этого дерева | ссылка в строке «Style:» (только если стиль распознан) |
+| `/bonsai/:slug` | до 3 других `/bonsai/{slug}` | блок «Similar Bonsai» под блоком контактов |
 | `Breadcrumb` на всех страницах | `/`, `/bonsai`, `/articles` | крошки |
 | `Navigation` | `/`, `/bonsai`, `/articles`, `/services`, `/gallery`, `/contacts` | меню |
 | `/bonsai/:slug` | `/bonsai` | «← Back to catalog» |
 | `Footer` | `https://my-bonsai.eu` | копирайт |
+
+Блок `<BonsaiContacts>` на карточке дерева даёт **внешние** ссылки (`tel:`, `mailto:`,
+`wa.me`, `instagram.com`) — внутренней перелинковке он не помогает, его задача — конверсия.
+`rel="nofollow"` на них не ставится намеренно: это собственные каналы магазина, а `sameAs`
+в Organization JSON-LD указывает на те же URL.
 
 Главный механизм обнаружения страниц стилей — `<StyleGuide>`; он добавлен специально для
 этого (коммит `d6064aa add: links for style pages`).
@@ -382,9 +397,8 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 прямо в тексте статьи — `RichText.vue` рендерит внутренние ссылки без `target="_blank"`,
 поэтому они работают как обычная внутренняя перелинковка.
 
-**Чего не хватает:** перелинковки между самими страницами стилей, блоков «похожие деревья»
-на карточке дерева, страниц `/about`, `/faq`, `/care-guide` (пункт аудита 4.1 открыт;
-`/blog` закрыт разделом `/articles`).
+**Чего не хватает:** перелинковки между самими страницами стилей, страниц `/about`, `/faq`,
+`/care-guide` (пункт аудита 4.1 открыт; `/blog` закрыт разделом `/articles`).
 
 ## Изображения и SEO
 

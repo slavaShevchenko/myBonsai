@@ -37,6 +37,8 @@
 </template>
 
 <script setup lang="ts">
+import { contactHref } from '#shared/utils/contact-link'
+
 const config = useRuntimeConfig()
 const pageUrl = `${config.public.siteUrl}/contacts`
 const pageTitle = 'Contact Bonsai Shop in Ireland'
@@ -71,48 +73,6 @@ const contacts = computed(() => data.value?.items ?? [])
 
 // Organization JSON-LD с реальными контактами из CMS
 useOrganizationJsonld(contacts)
-
-function contactHref(type: string, content: string): string | null {
-  const t = type.toLowerCase()
-  const c = content.trim()
-
-  if (!c) return null
-
-  if (t.includes('phone') || t.includes('tel') || t.includes('mobile')) {
-    const digits = (c.split(' ')[0] ?? '').replace(/[^\d+]/g, '')
-    return digits ? `tel:${digits}` : null
-  }
-
-  if (t.includes('mail')) {
-    return `mailto:${c}`
-  }
-
-  if (t.includes('instagram')) {
-    const username = c.replace(/^@/, '').replace(/^https?:\/\/(?:www\.)?instagram\.com\//, '')
-    return `https://instagram.com/${username}`
-  }
-
-  if (t.includes('whatsapp') || t.includes('wa')) {
-    const handle = c.replace(/^@/, '').replace(/^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)/, '')
-    return `https://wa.me/${handle}`
-  }
-
-  if (t.includes('facebook')) {
-    const handle = c.replace(/^https?:\/\/(?:www\.)?facebook\.com\//, '')
-    return `https://facebook.com/${handle}`
-  }
-
-  if (t.includes('web') || t.includes('site') || t.includes('social')) {
-    if (c.startsWith('http://') || c.startsWith('https://')) return c
-    return `https://${c.replace(/^www\./, 'www.')}`
-  }
-
-  if (c.includes('@') && !c.startsWith('http')) return `mailto:${c}`
-  if (c.startsWith('http://') || c.startsWith('https://')) return c
-  if (c.startsWith('www.')) return `https://${c}`
-
-  return null
-}
 
 const contactItems = computed(() =>
   contacts.value.map((contact) => {

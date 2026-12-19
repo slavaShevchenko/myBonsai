@@ -213,15 +213,17 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 
 | Поле | Тип | → |
 |---|---|---|
-| `fields.type` | Symbol | `type` — метка, напр. `Phone`, `Email`, `Instagram`, `WhatsApp` |
-| `fields.content` | Symbol | `content` — само значение, напр. `+353 87 123 45 67` или `@mybonsai` |
+| `fields.type` | Symbol | `type` — метка, напр. `Phone number`, `e-mail`, `Instagram`, `WhatsApp` |
+| `fields.content` | Symbol | `content` — само значение, напр. `353873395697 Andrii` или `@mybonsai` |
 
-**Ссылок в CMS нет** — href выводится на клиенте эвристикой `contactHref(type, content)`
-в `app/pages/contacts.vue`. Правила (по подстрокам в `type`, регистронезависимо):
+**Ссылок в CMS нет** — href выводится эвристикой `contactHref(type, content)` из
+`shared/utils/contact-link.ts`. Её используют `app/pages/contacts.vue` и блок
+`<BonsaiContacts>` в карточке дерева. Правила (по подстрокам в `type`,
+регистронезависимо, порядок проверок именно такой):
 
 | `type` содержит | Результат |
 |---|---|
-| `phone` / `tel` / `mobile` | `tel:` + первая «слово-группа» значения, очищенная от всего кроме цифр и `+` |
+| `phone` / `tel` / `mobile` | `tel:` + все цифровые группы значения, слитые в одну строку, **со знаком `+`** (`+353873395697`) |
 | `mail` | `mailto:` + значение как есть |
 | `instagram` | `https://instagram.com/{username}` (из `@user` или полного URL) |
 | `whatsapp` / `wa` | `https://wa.me/{handle}` |
@@ -231,11 +233,24 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 | (fallback) начинается с `http` / `www.` | как есть / с `https://` |
 | иначе | ссылки нет, просто текст |
 
+`+` в `tel:` добавляется с 19.12.2026: в CMS номер лежит без плюса (`353873395697 Andrii`),
+а ссылка без `+` не работает у посетителей из-за границы и расходилась с `telephone` в
+Organization JSON-LD, где `+` ставился всегда. Номер собирается из **всех** цифровых групп
+значения (группы из одной цифры игнорируются), поэтому редактор может писать и слитно
+`353873395697 Andrii`, и с пробелами `+353 87 339 5697` — href получится одинаковым.
+Имя контакта (`Andrii`) в href не попадает.
+
 Внешние ссылки (`http(s)://`) получают `target="_blank" rel="noopener"`.
 
-Та же эвристика продублирована в `useOrganizationJsonld()` для заполнения `contactPoint`
-и `sameAs` в Schema.org — там распознаются только `phone`, `mail`, `instagram`, `whatsapp`.
-**При изменении правил править нужно оба места.**
+Кроме `contactHref()` модуль отдаёт `contactChannel(type, content)` — тот же набор правил,
+но возвращающий канал (`phone` / `email` / `whatsapp` / `instagram` / `facebook` / `link` /
+`text`): по нему `<BonsaiContacts>` выбирает иконку, подпись и порядок кнопок, — а также
+`contactPhone()` и `contactHandle()` для разбора номера и имени аккаунта.
+
+`useOrganizationJsonld()` с 19.12.2026 зовёт те же `contactPhone()` и `contactHref()`,
+поэтому правила живут в одном файле и разметка не расходится с видимыми ссылками
+(закрыт пункт N7). Отличается только набор каналов: в `contactPoint` уходят `phone` и
+`mail`, в `sameAs` — `instagram` и `whatsapp`.
 
 ## Генерация слагов (критично)
 

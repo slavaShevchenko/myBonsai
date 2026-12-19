@@ -209,8 +209,9 @@ grep -ro '`@vercel/speed-insights`' .output/public/_nuxt/*.js | wc -l   # был
 
 Композабл создаёт `jsonLd` как `computed`, но в `useHead` передаёт
 `innerHTML: JSON.stringify(jsonLd.value)` — значение снимается один раз при setup.
-Сейчас это безопасно (на `/contacts` вызов идёт после `await useContacts()`), но при
-переносе вызова выше в разметку попадёт Organization без контактов.
+Сейчас это безопасно (на `/contacts` и на `/bonsai/:slug` вызов идёт после
+`await useContacts()`), но при переносе вызова выше в разметку попадёт Organization без
+контактов.
 `useJsonld()`, наоборот, сделан правильно — через геттер
 `textContent: () => JSON.stringify(...)` (был `children`, переименован при настройке
 `typecheck`: unhead v2 не принимает `children` в `DataScriptTextContent`).
@@ -220,11 +221,22 @@ grep -ro '`@vercel/speed-insights`' .output/public/_nuxt/*.js | wc -l   # был
 `.gitignore` содержит исключение `!.env.example`, но самого файла нет. Новый разработчик
 не узнает состав переменных без чтения `nuxt.config.ts`.
 
-### N7. Эвристика контактов продублирована
+### N7. Эвристика контактов продублирована ✅ ИСПРАВЛЕНО 19.12.2026
 
-Правила «`type` → href» написаны дважды: `contactHref()` в `app/pages/contacts.vue`
-(6 веток + 3 fallback) и распознавание в `useOrganizationJsonld.ts` (4 ветки). Наборы
-веток **не совпадают**: JSON-LD не знает про `facebook` и `web`. Править нужно оба файла.
+Было: правила «`type` → href» написаны дважды — `contactHref()` в `app/pages/contacts.vue`
+(6 веток + 3 fallback) и распознавание в `useOrganizationJsonld.ts` (4 ветки). Наборы веток
+**не совпадали**: JSON-LD не знал про `facebook` и `web`, а телефон разбирался по-разному
+(в разметку `+` добавлялся, в видимую ссылку `tel:` — нет).
+
+**Что сделано.** Правила вынесены в `shared/utils/contact-link.ts`: `contactChannel()`
+(какой это канал), `contactHref()` (ссылка), `contactPhone()` (номер в E.164) и
+`contactHandle()` (имя аккаунта). Их используют `contacts.vue`, новый блок
+`<BonsaiContacts>` на карточке дерева **и** `useOrganizationJsonld()` — то есть разметка
+больше не может разойтись с видимыми ссылками. Поводом стал блок контактов под деревом:
+третья копия правил была бы уже явной.
+
+Различие осталось только в наборе каналов: в Schema.org по-прежнему уходят `phone` и `mail`
+(`contactPoint`) да `instagram` и `whatsapp` (`sameAs`).
 
 ### N8. `ItemList` JSON-LD строится из отфильтрованного списка
 
@@ -520,12 +532,15 @@ definePageMeta({
 ~~N14 — ошибки типов~~, ~~N10 (код) — детерминизм URL + `title.trim()` + id-суффиксы
 + 4 × 301~~, ~~N5 частично: `useJsonld` переведён на `textContent`~~.
 
+Готово на 19.12.2026: ~~N7 — распознавание контактов вынесено в
+`shared/utils/contact-link.ts`, JSON-LD и видимые ссылки строятся одними правилами~~.
+
 **Быстрые и заметные**
 
 1. N3 — назначать `currentPopupAlt` при открытии лайтбокса (одна строка).
 2. N4 — вычистить мёртвый CSS и токены.
 3. N6 — добавить `.env.example`.
-4. N7 — вынести распознавание контактов в один общий хелпер.
+4. ~~N7 — вынести распознавание контактов в один общий хелпер~~ — сделано 19.12.2026.
 5. 5.4 — затемнить `--link-color` до ~`#b0554d`.
 6. N10, данные — разобраться с 7 группами дублей в Contentful (`larix`, `cedrus`,
    `taxus-baccata`, `abies-nordmanniana`, `prunus-lusitanica`, `juniper-blue-alps`,

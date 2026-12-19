@@ -1,11 +1,7 @@
-interface Contact {
-  id: string
-  type: string
-  content: string
-}
+import type { NormalizedContact } from '#shared/types/contentful'
 
 interface Response {
-  items: Contact[]
+  items: NormalizedContact[]
 }
 
 export function useContacts() {

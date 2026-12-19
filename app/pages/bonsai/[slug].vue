@@ -96,6 +96,20 @@
           </NuxtLink>
         </div>
       </div>
+
+      <BonsaiContacts
+        :contacts="contacts"
+        :title="bonsai.title"
+        :url="pageUrl"
+        :sold="bonsai.sold"
+      />
+
+      <BonsaiShowcase
+        linked
+        :items="similar"
+        title="Similar Bonsai"
+        intro="Other available trees that come closest to this one — same species, style or foliage."
+      />
     </div>
 
     <ImageLightbox
@@ -199,6 +213,21 @@ useJsonld(() => ({
   },
 }))
 
+// Контакты берём из того же payload (ключ 'contacts'), что и страница /contacts: они
+// кормят и видимый блок «связаться», и Organization JSON-LD — разметка повторяет то,
+// что реально показано на странице. Вызов useOrganizationJsonld обязан стоять ПОСЛЕ
+// await: композабл сериализует значение один раз при setup и дальше не реактивен.
+// Ошибку /api/contacts намеренно не пробрасываем — карточка дерева должна отдаваться
+// и без контактов.
+const { data: contactsData } = await useContacts()
+const contacts = computed(() => contactsData.value?.items ?? [])
+
+useOrganizationJsonld(contacts)
+
+// Подборка «похожих» считается на клиенте и сервере из общего payload каталога
+// (ключ 'bonsais'), поэтому ни SSR, ни гидратация не делают новых запросов.
+const { similar } = useSimilarBonsais(bonsai)
+
 const popupImage = ref<string | null>(null)
 </script>
 
@@ -225,7 +254,12 @@ const popupImage = ref<string | null>(null)
 
 .bonsai-detail {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …) обязателен: min-content грид-колонки иначе считается по содержимому,
+     а у Swiper обёртка — flex-ряд, чей min-content равен сумме ширин слайдов.
+     На деревьях с 2+ фото колонка растягивала слайды, Swiper по ResizeObserver
+     пересчитывал их и растягивал колонку снова — лейаут уходил в предел браузера
+     (33.5 млн px). С одним слайдом петля вырождается и не видна. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px;
   background: var(--white-color, #fff);
   padding: 24px;

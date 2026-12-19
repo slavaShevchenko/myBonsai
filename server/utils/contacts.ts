@@ -1,10 +1,5 @@
+import type { NormalizedContact } from '#shared/types/contentful'
 import { useContentful } from './contentful'
-
-interface NormalizedContact {
-  id: string
-  type: string
-  content: string
-}
 
 const fetchContactsRaw = async (): Promise<NormalizedContact[]> => {
   const client = useContentful()

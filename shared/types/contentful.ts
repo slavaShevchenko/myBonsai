@@ -22,6 +22,14 @@ export interface NormalizedBonsai {
   createdAt?: string
 }
 
+// Контакты: в CMS хранятся только «тип» и «значение», ссылки из них выводит
+// shared/utils/contact-link.ts.
+export interface NormalizedContact {
+  id: string
+  type: string
+  content: string
+}
+
 // «Бонсай в работе» — анонс на главной: своя страница у записи не появляется,
 // поэтому ни slug, ни цены/наличия здесь нет.
 export interface NormalizedBonsaiInProgress {

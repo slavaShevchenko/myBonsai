@@ -176,7 +176,8 @@ docs/           Project documentation (Russian)
   `useJsonld`), `articles/index.vue` (ItemList over the current pagination page, via a
   `useHead(() => …)` **getter** so it survives client-side `?page=` navigation),
   `articles/[slug].vue` (Article, via `useJsonld`), `useOrganizationJsonld` (Organization,
-  on `/` and `/contacts`).
+  on `/`, `/contacts` **and every `/bonsai/[slug]`** — the tree page shows those same contacts
+  in its `<BonsaiContacts>` block, so the markup matches what is visible).
   The homepage's **Latest Articles** block deliberately carries no `ItemList` — the list is
   already marked up on `/articles`, and one page-level ItemList (Latest Additions) is enough.
 - Every page hand-writes its full OG + Twitter + canonical block in `useHead`. There is no
@@ -282,6 +283,13 @@ Detail: [`docs/seo.md`](docs/seo.md).
   ⚠️ `useArticlesByStyle(slug)` must keep **both** its url and its `key` as **getters**: the style
   page is not remounted on style→style navigation, and a static `key` would keep showing the
   previous style's articles.
+- **Tree pages carry a similar-trees block** (added 19.12.2026): `<BonsaiShowcase linked>` right
+  under `<BonsaiContacts>`, fed by `useSimilarBonsais(bonsai)` — up to 3 *available* trees, no
+  extra request (the shared `bonsais` payload, key `bonsais`). Similarity = Dice coefficient
+  over `slugify(title)` tokens + 1 same genus (first token) + 0.5 same `style` + 0.25 same tag;
+  sold trees and the tree itself are excluded, sort is stable descending, `slice(0, 3)`. The
+  style/tag tiers are what keep a conifer page from offering deciduous trees and give sold-only
+  genera their 3 cards; an empty selection hides the block (the showcase's own `v-if`).
 - **Article pagination lives in the query** (`?page=N`, 9 per page) and must stay there:
   each slice is a crawlable URL with a self-referencing canonical, and the links are real
   `<NuxtLink>`s, not buttons. Junk params (`?page=abc`, `?page=0`) fall back to page 1 and are

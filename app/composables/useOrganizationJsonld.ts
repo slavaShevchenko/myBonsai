@@ -1,11 +1,8 @@
-interface Contact {
-  id: string
-  type: string
-  content: string
-}
+import type { NormalizedContact } from '#shared/types/contentful'
+import { contactHref, contactPhone } from '#shared/utils/contact-link'
 
 export function useOrganizationJsonld(
-  contacts: Ref<Contact[]> | ComputedRef<Contact[]> | null = null
+  contacts: Ref<NormalizedContact[]> | ComputedRef<NormalizedContact[]> | null = null
 ) {
   const config = useRuntimeConfig()
   const baseUrl = config.public.siteUrl
@@ -24,11 +21,13 @@ export function useOrganizationJsonld(
       const whatsapp = list.find((c) => c.type.toLowerCase().includes('whatsapp'))
 
       if (phone) {
-        const digits = (phone.content.split(' ')[0] ?? '').replace(/[^\d+]/g, '')
-        if (digits) {
+        // Тот же разбор номера, что и у видимой ссылки tel: — иначе разметка и кнопка
+        // на странице могут разойтись.
+        const telephone = contactPhone(phone.content)
+        if (telephone) {
           contactPoint.push({
             '@type': 'ContactPoint',
-            telephone: `+${digits}`,
+            telephone,
             contactType: 'customer service',
             availableLanguage: ['English'],
           })
@@ -45,17 +44,13 @@ export function useOrganizationJsonld(
       }
 
       if (instagram) {
-        const username = instagram.content
-          .replace(/^@/, '')
-          .replace(/^https?:\/\/(?:www\.)?instagram\.com\//, '')
-        sameAs.push(`https://instagram.com/${username}`)
+        const url = contactHref(instagram.type, instagram.content)
+        if (url) sameAs.push(url)
       }
 
       if (whatsapp) {
-        const handle = whatsapp.content
-          .replace(/^@/, '')
-          .replace(/^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)/, '')
-        sameAs.push(`https://wa.me/${handle}`)
+        const url = contactHref(whatsapp.type, whatsapp.content)
+        if (url) sameAs.push(url)
       }
     }
 

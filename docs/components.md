@@ -20,9 +20,11 @@ app/components/
 ├── product/
 │   ├── BonsaiCard.vue      карточка дерева
 │   ├── BonsaiCatalog.vue   фильтры + сетка карточек
-│   ├── BonsaiShowcase.vue  универсальная витрина (новинки / анонс «в работе»)
+│   ├── BonsaiContacts.vue  блок «связаться» в карточке дерева
+│   ├── BonsaiShowcase.vue  универсальная витрина (новинки / анонс «в работе» / похожие)
 │   └── SelectFilter.vue    кастомный выпадающий список
 └── svg/
+    ├── ContactIcon.vue     линейная иконка канала связи
     └── NavigationIcon.vue  декоративная SVG-иконка бонсай
 ```
 
@@ -454,6 +456,59 @@ HTML. «Read →» поэтому `<span>`, а не ссылка.
 в `computed` на странице), `inProgressBonsais` — 3 последних записи `bonsaiInProgress`.
 Тексты заголовков и лидов захардкожены в `index.vue` — это SEO-копия, а не контент из CMS.
 
+**Использование в карточке дерева** (`app/pages/bonsai/[slug].vue`):
+
+```html
+<BonsaiShowcase linked :items="similar" title="Similar Bonsai" intro="…" />
+```
+
+`similar` — до трёх доступных деревьев из `useSimilarBonsais(bonsai)`
+([`architecture.md`](architecture.md#3-appcomposables--клиентский-доступ-к-api)).
+Подборка пуста → секция не рендерится, поэтому блок не оставляет дыру на страницах,
+где похожих деревьев нет.
+
+---
+
+## `product/BonsaiContacts.vue`
+
+Блок «связаться по этому дереву» на `/bonsai/:slug` — стоит **под** карточкой `.bonsai-detail`.
+Сам ничего не загружает: контакты ему передаёт страница.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `contacts` | `NormalizedContact[]` | записи типа `contacts` из CMS (`useContacts()`) |
+| `title` | `string` | название дерева — попадает в тему письма и в текст сообщения |
+| `url` | `string` | абсолютный canonical страницы дерева |
+| `sold` | `boolean?` | продано ли дерево — меняет заголовок, текст и сообщение |
+
+**Поведение**
+
+- Каждый контакт становится кнопкой-ссылкой: `contactChannel()` из
+  `#shared/utils/contact-link` даёт канал (иконка, подпись, порядок), `contactHref()` — href.
+  Записи, из которых ссылку построить нельзя (канал `text`), пропускаются; если кнопок не
+  осталось, не рендерится и вся секция (`v-if="actions.length"`).
+- Порядок каналов задан кодом, а не порядком записей в CMS: `phone → whatsapp → email →
+  instagram → facebook → link → text`. `sort` стабилен, поэтому каналы одного приоритета
+  сохраняют порядок CMS.
+- WhatsApp и email получают **предзаполненное сообщение** (`?text=` у `wa.me`,
+  `?subject=` + `?body=` у `mailto:`) с названием дерева и ссылкой на страницу — первый шаг
+  за посетителя уже сделан.
+- Ссылки настоящие: `tel:`, `mailto:` и внешние `https://` с `target="_blank" rel="noopener"`.
+  Весь блок есть в SSR-HTML и не зависит от JavaScript.
+- Подпись под кнопкой: телефон — `+353873395697` (`contactPhone()`), instagram и facebook —
+  `@handle` (`contactHandle()`), остальное — значение из CMS как есть.
+- `sold` меняет смысл блока: заголовок «This bonsai is sold», текст и сообщение предлагают
+  подобрать похожее дерево. Продажа не должна обрывать диалог.
+- Семантика: `<section aria-labelledby>` → `<h2>` → `<ul><li><a>`; иконка `aria-hidden`,
+  `aria-label` у ссылок нет — доступное имя и так собирается из видимого текста
+  («Call us +353873395697»).
+- Сетка 4 → 2 → 1 колонка (брейкпоинты 1199 / 559 px, как у `ArticleShowcase`): четыре
+  канала делятся на два без «сирот» в последнем ряду.
+
+**Где используется:** только `app/pages/bonsai/[slug].vue`.
+
 ---
 
 ## `product/SelectFilter.vue`
@@ -485,6 +540,26 @@ HTML. «Read →» поэтому `<span>`, а не ссылка.
 **Чего нет:** `role="listbox"` / `role="option"`, `aria-activedescendant`, навигации стрелками,
 Home/End (открытый пункт аудита 5.2). Клавиатурой список недоступен, кроме Tab + Enter
 по кнопкам.
+
+---
+
+## `svg/ContactIcon.vue`
+
+Линейная иконка канала связи: viewBox `0 0 24 24`, `fill="none"`, `stroke="currentColor"`,
+`stroke-width="1.8"`, скруглённые концы.
+
+**Props**
+
+| Prop | Тип | Назначение |
+|---|---|---|
+| `channel` | `ContactChannel` | какой канал рисовать: `phone`, `email`, `whatsapp`, `instagram`, `facebook`; для `link` и `text` — звенья цепи |
+| `size` | `number?` | сторона квадрата в пикселях, default `24` |
+
+Цвет наследуется от `currentColor`, поэтому иконка красится вместе со ссылкой при наведении
+(в отличие от `NavigationIcon`, где `fill` зашит жёстко). В DOM уходит с
+`aria-hidden="true" focusable="false"` — подпись канала есть текстом.
+
+Где используется: `BonsaiContacts` (28 px).
 
 ---
 

@@ -136,6 +136,10 @@ payload главной, где показываются три карточки.
   Возвращает три `ref`-выбора (`selectedTagId`, `selectedStyleId`, `selectedAvailability`),
   три списка опций с количествами и `filteredBonsais`. Подробно — в
   [`routes-and-pages.md`](routes-and-pages.md#фильтры-каталога).
+- **`useSimilarBonsais(current, limit = 3)`** — подборка «похожих» деревьев для карточки
+  дерева. Собственного запроса нет: данные берутся из общего payload каталога
+  (`useBonsais()`, ключ `bonsais`), похожесть считается `computed`'ом. Подробно — в
+  [`routes-and-pages.md`](routes-and-pages.md#bonsaislug--карточка-дерева).
 - **`useJsonld(getter)`** и **`useOrganizationJsonld(contacts?)`** — вставка структурированных
   данных Schema.org в `<head>`. Подробно — в [`seo.md`](seo.md).
 
@@ -149,10 +153,11 @@ payload главной, где показываются три карточки.
 | Файл | Назначение | Кто использует |
 |---|---|---|
 | `data/styles.ts` | 14 стилей бонсай + SEO-тексты + `allStylesData` + хелперы | сервер (sitemap), страницы, `StyleGuide`, `Breadcrumb` |
-| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedBonsaiInProgress`, `NormalizedArticleSummary`, `NormalizedArticle` | сервер и клиент |
+| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedContact`, `NormalizedBonsaiInProgress`, `NormalizedArticleSummary`, `NormalizedArticle` | сервер и клиент |
 | `types/filter.ts` | `FilterItem { id, label, count }` | `useBonsaiFilters`, `SelectFilter`, `BonsaiCatalog` |
 | `utils/slugify.ts` | `slugify()`, `makeUniqueSlug()` | только сервер (`bonsai.ts`, `article.ts`) |
 | `utils/contentful-image.ts` | `contentfulImageUrl()` — параметры Contentful Images API | только клиент (компоненты, страницы) |
+| `utils/contact-link.ts` | `contactChannel()`, `contactHref()`, `contactPhone()`, `contactHandle()` — ссылки из «тип + значение» | только клиент (`contacts.vue`, `BonsaiContacts`) |
 | `utils/format-date.ts` | `formatLongDate()` — `11 January 2026` из ISO-даты | только клиент (`ArticleCard`, `articles/[slug]`) |
 
 Хелперы `styles.ts`:

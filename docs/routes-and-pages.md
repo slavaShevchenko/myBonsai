@@ -9,7 +9,7 @@
 | `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` + `useArticles()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
 | `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
 | `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` + `useArticlesByStyle(slug)` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
-| `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` | `{название дерева} \| My Bonsai` | 404 |
+| `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` + `useContacts()` (блок «связаться») + `useBonsais()` через `useSimilarBonsais()` (блок «похожие») | `{название дерева} \| My Bonsai` | 404 |
 | `/articles` | `pages/articles/index.vue` | `useArticles()` | `Bonsai Articles, Care Guides & Growing Tips \| My Bonsai` | 500 (API), 404 (`?page=` вне диапазона) |
 | `/articles/:slug` | `pages/articles/[slug].vue` | `useArticle(slug)` + `useArticles()` (блок «Other Articles») | `{заголовок статьи} \| My Bonsai` | 404 |
 | `/services` | `pages/services.vue` | `useServices()` | `Bonsai Care & Maintenance Services \| My Bonsai` | 500 |
@@ -190,6 +190,8 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
       Description, Price (зачёркнута, если продано), ссылка на YouTube-видео,
       «← Back to catalog»
 </div>
+<BonsaiContacts :contacts :title :url :sold />   ← блок «связаться» под карточкой
+<BonsaiShowcase linked :items="similar" />       ← «Similar Bonsai»: до 3 похожих доступных
 <ImageLightbox v-model="popupImage" />
 ```
 
@@ -217,6 +219,32 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
   иначе стиль выводится простым `<div>`.
 - Swiper импортируется вместе с тремя CSS-файлами (`swiper/css`, `/navigation`, `/pagination`)
   локально в странице — так он не попадает в бандл страниц, где не нужен.
+- **Колонки грида `.bonsai-detail` — `minmax(0, 1fr)`, и это не косметика.** Обёртка Swiper —
+  flex-ряд, чья min-content ширина равна сумме ширин слайдов. Грид-колонка `1fr` имеет
+  минимум `auto`, то есть считается по содержимому: на дереве с 2+ фото колонка растягивала
+  слайды, Swiper по ResizeObserver пересчитывал их ширины, min-content рос снова — и так до
+  предела лейаута браузера (33 554 432 px, страница из «миллионов пикселей»). С одним слайдом
+  петля вырождается в устойчивую точку и не видна, поэтому дефект жил до 19.12.2026 и выстрелил,
+  когда у `pinus-sylvestries` появилось второе фото. В галерее та же мина обезврежена иначе:
+  у `.gallery__grid-item` стоит `min-width: 0`.
+- **Блок «связаться»** (`<BonsaiContacts>`, добавлен 19.12.2026) стоит под карточкой дерева:
+  позвонить / WhatsApp / email / Instagram, у WhatsApp и email — предзаполненное сообщение
+  с названием дерева. Данные — `useContacts()` (тот же ключ `contacts`, что и на `/contacts`).
+  Ошибка контактов **не** пробрасывается: блок просто не рендерится, страница дерева обязана
+  отдаваться и без них — в отличие от `/contacts`, где сбой API даёт 500.
+- Те же контакты уходят в `useOrganizationJsonld(contacts)`: Organization с `contactPoint` и
+  `sameAs` теперь есть и на карточке дерева, то есть разметка повторяет видимый блок. Вызов
+  стоит после `await useContacts()` — композабл сериализует значение один раз и не реактивен.
+- **Блок «Similar Bonsai»** (`useSimilarBonsais(bonsai)`, добавлен 19.12.2026) стоит под
+  блоком контактов: до трёх **доступных** деревьев, ближайших к текущему. Похожесть считается
+  из общего payload каталога (`useBonsais()`, ключ `bonsais`) — новых запросов нет ни в SSR,
+  ни при гидратации. Формула: коэффициент Дайса по токенам названия (`slugify(title)`, 0..1)
+  + 1 за совпадение рода (первый токен: `Larix`, `Cedrus`) + 0.5 за совпадение стиля формовки
+  + 0.25 за совпадение типа листвы (`tags`). Проданные и само дерево исключаются; нулевой
+  score отсекает совсем постороннее, поэтому у хвойного дерева лиственные появятся только
+  при общем стиле формовки. Сортировка стабильная по убыванию счёта — при равенстве
+  сохраняется порядок CMS, подборка детерминирована. Пустая подборка прячет секцию
+  (`v-if` внутри `BonsaiShowcase`), карточка дерева от этого не страдает.
 
 ## `/articles` — список статей
 
@@ -296,8 +324,10 @@ Swiper-слайдером (если изображений несколько) �
 
 Список контактов из CMS, каждый пункт — карточка «{type}: {content}». Между пунктами
 вставляется декоративный `<NavigationIcon :size="40">` (кроме первого). Значения
-превращаются в ссылки эвристикой `contactHref()` — таблица правил в
-[`content-model.md`](content-model.md#contacts--контакты).
+превращаются в ссылки эвристикой `contactHref()` из `shared/utils/contact-link.ts` —
+таблица правил в [`content-model.md`](content-model.md#contacts--контакты). Ту же эвристику
+использует блок `<BonsaiContacts>` на карточке дерева; до 19.12.2026 функция лежала прямо
+в этой странице.
 
 Страница дополнительно вызывает `useOrganizationJsonld(contacts)` — уже **с** реальными
 данными, поэтому Organization JSON-LD здесь содержит `contactPoint` (телефон/email) и
