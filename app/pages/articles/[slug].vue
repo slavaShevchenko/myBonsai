@@ -77,9 +77,10 @@ if (error.value || !current) {
 const pageUrl = `${baseUrl}/articles/${current.slug}`
 
 // OG-превью кадрируем под рекомендуемый Facebook формат 1.91:1 — иначе соцсети
-// обрежут вертикальное фото по своему усмотрению.
+// обрежут вертикальное фото по своему усмотрению. q обязателен: обложка — PNG,
+// и без качества превью весило около мегабайта на каждый шар ссылки.
 const ogImage = current.image
-  ? contentfulImageUrl(current.image.url, { w: 1200, h: 630, fit: 'crop' })
+  ? contentfulImageUrl(current.image.url, { w: 1200, h: 630, fit: 'crop', q: 70 })
   : null
 
 useHead({

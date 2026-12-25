@@ -1,11 +1,19 @@
 <template>
   <NuxtLink :to="`/articles/${article.slug}`" class="article-card">
     <div v-if="article.image" class="article-card__image">
-      <img
-        :src="contentfulImageUrl(article.image.url, { w: 800, h: 600 })"
-        :alt="article.title"
-        loading="lazy"
-      >
+      <!-- Обложки лежат в Contentful как PNG: без q webp уходит почти без потерь (~340 КБ),
+           avif q70 даёт ~29 КБ. <source> с type — фолбэк на webp для браузеров без AVIF. -->
+      <picture>
+        <source
+          type="image/avif"
+          :srcset="contentfulImageUrl(article.image.url, { w: 800, h: 600, fm: 'avif', q: 70 })"
+        >
+        <img
+          :src="contentfulImageUrl(article.image.url, { w: 800, h: 600, q: 70 })"
+          :alt="article.title"
+          loading="lazy"
+        >
+      </picture>
     </div>
     <div class="article-card__body">
       <time class="article-card__date" :datetime="article.createdAt">
@@ -51,6 +59,13 @@ defineProps<{
 .article-card__image {
   aspect-ratio: 16 / 9;
   overflow: hidden;
+}
+
+/* picture по умолчанию inline: без явного бокса height:100% у <img> не на что опереться */
+.article-card__image picture {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* contain, а не cover: обложка статьи показывается целиком — кадрирование по центру
