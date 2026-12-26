@@ -225,11 +225,19 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 | Поле | Тип | → |
 |---|---|---|
 | `fields.title` | Symbol | `title` |
-| `fields.description` | Text | `description` |
+| `fields.description` | Text, **внутри markdown** | `descriptionHtml` (готовый HTML) |
 | `fields.price` | Symbol | `price` |
 | `fields.image` | Media (**одиночное**, не массив) | `imageUrl: string` (только URL, без id) |
 
 Единственный content type, где изображение нормализуется до строки, а не до объекта.
+
+**`description` — markdown, как у деревьев** (поддержка с 26.12.2026). Редакторы пишут абзацы,
+списки через `-` и `__bold__`. Разбирает его тот же `server/utils/markdown.ts` (markdown-it)
+и так же **вне** `defineCachedFunction`: в кэше лежит сырой список (`fetchServices()`), а
+`fetchServicesWithHtml()` отдаёт наружу `descriptionHtml`. Отличие от дерева — сырой
+`description` в payload не остаётся: у услуг один потребитель (`/services`), исходник ему не
+нужен. Плоский текст (`markdownToPlainText`) здесь тоже не нужен — `meta description` страницы
+услуг написан в коде и из CMS не берётся.
 
 ### `contacts` — контакты
 

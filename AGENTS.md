@@ -56,9 +56,10 @@ Then smoke-test the built server (routes, sitemap, robots) — see
   already guarantees unique names), `vue/no-multiple-template-root` (a vue2-only rule),
   `@typescript-eslint/no-explicit-any` (downgraded to `warn` — the remaining `any`s sit on
   the Contentful boundary).
-- The remaining warnings are **known and accepted**: ~19 `no-explicit-any` plus two
-  `vue/no-v-html` — Contentful rich text in `RichText.vue` and the markdown tree description
-  in `bonsai/[slug].vue`. New warnings should be fixed, not added.
+- The remaining warnings are **known and accepted**: ~19 `no-explicit-any` plus three
+  `vue/no-v-html` — Contentful rich text in `RichText.vue`, the markdown tree description
+  in `bonsai/[slug].vue` and the markdown service description in `services.vue`.
+  New warnings should be fixed, not added.
 - `nuxt typecheck` uses the generated tsconfigs, which enable `strict` **and
   `noUncheckedIndexedAccess`**. That means `arr[0]` is `T | undefined` — index access needs
   `?.` / `?? fallback`. This is the single most common typecheck failure in this repo.
@@ -161,6 +162,12 @@ docs/           Project documentation (Russian)
   flattened one-liner, never the raw markdown. Unicode bullets (`•`, `‣`, `·`, …) are rewritten to
   `-` before parsing, otherwise they are not list markers and the whole block collapses into one
   paragraph. Internal links stay in the same tab, external ones get `target="_blank" rel="noopener"`.
+- **A service's `description` is markdown too** (since 26.12.2026) and goes through the same
+  `server/utils/markdown.ts`: `fetchServices()` caches the **raw** list, `fetchServicesWithHtml()`
+  renders outside the cache (so changing the parser never serves stale HTML) and returns
+  `descriptionHtml` *instead of* the raw string — `/services` is the only consumer, and its
+  `meta description` is hand-written in code, so there is no `descriptionText` here.
+  Keep the render **outside** `defineCachedFunction`, same as for trees.
 - **A tree's `style` field must exactly match one of the 14 titles** in `shared/data/styles.ts`
   (case-insensitive). Anything else renders as plain text on the tree page and the tree
   silently disappears from all style pages.

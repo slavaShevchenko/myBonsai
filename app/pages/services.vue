@@ -21,7 +21,9 @@
         <div class="services__item-content">
           <div>
             <div class="services__item-title">{{ service.title }}</div>
-            <div class="services__item-description">{{ service.description }}</div>
+            <!-- Описание услуги в CMS — markdown: его разбирает server/utils/markdown.ts.
+                 Сырой HTML парсер экранирует (html: false), так что v-html здесь безопасен. -->
+            <div class="services__item-description" v-html="service.descriptionHtml" />
           </div>
           <div v-if="service.price" class="services__item-price">
             <span>Price:</span>
@@ -153,6 +155,69 @@ useOrganizationJsonld(contacts)
   color: var(--text-muted);
   font-size: 16px;
   line-height: 1.4;
+}
+
+/* Описание — markdown из CMS: абзацы, списки, bold, ссылки, заголовки. Значения те же,
+   что в карточке дерева, чтобы один и тот же текст редактора выглядел одинаково.
+   Отступы крайних блоков обнуляются, иначе они складываются с gap карточки. */
+.services__item-description :deep(p),
+.services__item-description :deep(ul),
+.services__item-description :deep(ol) {
+  margin: 0 0 12px;
+}
+
+.services__item-description :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.services__item-description :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.services__item-description :deep(h1),
+.services__item-description :deep(h2),
+.services__item-description :deep(h3),
+.services__item-description :deep(h4),
+.services__item-description :deep(h5),
+.services__item-description :deep(h6) {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--primary-color, #111813);
+}
+
+.services__item-description :deep(strong) {
+  font-weight: 700;
+  color: var(--primary-color, #111813);
+}
+
+.services__item-description :deep(ul),
+.services__item-description :deep(ol) {
+  padding-left: 22px;
+}
+
+.services__item-description :deep(li) {
+  margin: 6px 0;
+}
+
+.services__item-description :deep(li::marker) {
+  color: var(--accent-color, #BC002D);
+}
+
+.services__item-description :deep(li > ul),
+.services__item-description :deep(li > ol) {
+  margin: 6px 0;
+}
+
+.services__item-description :deep(a) {
+  color: var(--link-color, #c46c64);
+  transition: color 0.3s ease;
+}
+
+.services__item-description :deep(a:hover) {
+  color: var(--accent-color, #BC002D);
+  text-decoration: underline;
 }
 
 .services__item-price {

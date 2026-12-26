@@ -1,7 +1,7 @@
 interface Service {
   id: string
   title: string
-  description: string
+  descriptionHtml: string
   price?: string
   imageUrl?: string
 }

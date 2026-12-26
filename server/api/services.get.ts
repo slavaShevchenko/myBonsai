@@ -1,7 +1,7 @@
 import { defineEventHandler } from 'h3'
-import { fetchServices } from '../utils/services'
+import { fetchServicesWithHtml } from '../utils/services'
 
 export default defineEventHandler(async () => {
-  const items = await fetchServices()
+  const items = await fetchServicesWithHtml()
   return { items }
 })

@@ -1,11 +1,19 @@
 import { useContentful, normalizeImage, type RawImage } from './contentful'
+import { renderMarkdown } from './markdown'
 
 interface NormalizedService {
   id: string
   title: string
+  // Описание услуги в CMS — markdown (абзацы, списки, __bold__), как у деревьев.
   description: string
   price?: string
   imageUrl?: string
+}
+
+// Наружу уходит готовый HTML вместо исходника: единственный потребитель — страница
+// /services, и сырой markdown ей не нужен.
+export type NormalizedServiceDetail = Omit<NormalizedService, 'description'> & {
+  descriptionHtml: string
 }
 
 const fetchServicesRaw = async (): Promise<NormalizedService[]> => {
@@ -39,3 +47,14 @@ export const fetchServices = defineCachedFunction(fetchServicesRaw, {
   maxAge: 60 * 15, // 15 минут
   name: 'fetchServices',
 })
+
+// Markdown разбирается ВНЕ defineCachedFunction — как у деревьев: в кэше лежит сырой список,
+// поэтому правка правил разбора не требует инвалидации и не отдаёт устаревший HTML.
+export async function fetchServicesWithHtml(): Promise<NormalizedServiceDetail[]> {
+  const all = await fetchServices()
+
+  return all.map(({ description, ...rest }) => ({
+    ...rest,
+    descriptionHtml: renderMarkdown(description),
+  }))
+}

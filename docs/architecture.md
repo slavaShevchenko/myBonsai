@@ -46,10 +46,10 @@ Contentful напрямую и не получает токены.
 | `article.ts` | `articles` | 300 с (5 мин) | `NormalizedArticle[]` + `fetchArticleBySlug(slug)` + `fetchArticleSummaries()` (без `text`, от новой к старой) |
 | `page.ts` | `mainPage` | 900 с (15 мин) | `{ id, text } \| null` |
 | `gallery.ts` | `gallery` | 900 с | `{ id, images[], description? }[]` |
-| `services.ts` | `services` | 900 с | `{ id, title, description, price?, imageUrl? }[]` |
+| `services.ts` | `services` | 900 с | `{ id, title, description, price?, imageUrl? }[]` + `fetchServicesWithHtml()` → `NormalizedServiceDetail[]` (с разобранным markdown описания) |
 | `contacts.ts` | `contacts` | 900 с | `{ id, type, content }[]` |
 | `contentful.ts` | — | — | `useContentful()`, `useContentfulPreview()`, `normalizeImage()` |
-| `markdown.ts` | — | — | `renderMarkdown()`, `markdownToPlainText()` — markdown-it, только сервер |
+| `markdown.ts` | — | — | `renderMarkdown()`, `markdownToPlainText()` — markdown-it, только сервер (описания деревьев и услуг) |
 
 `useContentful()` — ленивый синглтон: клиент создаётся один раз на процесс и переиспользуется.
 `useContentfulPreview()` создаёт новый клиент каждый вызов и **нигде не используется**
@@ -75,7 +75,7 @@ Contentful напрямую и не получает токены.
 | `GET /api/articles/by-style/:slug` | `articles/by-style/[slug].get.ts` | `{ items: NormalizedArticleSummary[] }`, не больше 6 | `400` без slug (неизвестный стиль → пустой список) |
 | `GET /api/main-page` | `main-page.get.ts` | `{ page: {id,text} \| null }` | — |
 | `GET /api/gallery` | `gallery.get.ts` | `{ items }` | — |
-| `GET /api/services` | `services.get.ts` | `{ items }` | — |
+| `GET /api/services` | `services.get.ts` | `{ items: NormalizedServiceDetail[] }` (описания — готовый HTML) | — |
 | `GET /api/contacts` | `contacts.get.ts` | `{ items }` | — |
 | `GET /api/__sitemap__/urls` | `__sitemap__/urls.ts` | sitemap-URL'ы (не JSON) | — |
 
@@ -99,6 +99,12 @@ payload главной, где показываются три карточки.
 попадает в клиентский бандл, а общий payload каталога не растёт — карточкам описание не нужно.
 Делается это в `fetchBonsaiBySlug()`, то есть **вне** `defineCachedFunction`: в кэше лежит
 только сырой список, и смена правил разбора не требует его инвалидации.
+
+Те же правила у `/api/services`: `fetchServices()` кэширует сырой список с markdown-описанием,
+а `fetchServicesWithHtml()` разбирает его вне кэша и отдаёт `descriptionHtml` вместо
+`description`. В отличие от дерева, сырой текст наружу не уходит вовсе — потребитель один
+(`/services`), и плоский `descriptionText` ему не нужен (`meta description` страницы написан
+в коде).
 
 `/api/articles/by-style/:slug` — третий вариант ответа: те же `NormalizedArticleSummary`, но
 только подборка для одной страницы стиля (`fetchArticlesByStyle()`, не больше 6, свежие сверху).
