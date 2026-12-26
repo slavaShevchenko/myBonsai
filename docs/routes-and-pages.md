@@ -187,8 +187,8 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
   │     клик по изображению → popupImage = img.url
   │     плашка SOLD поверх, если bonsai.sold
   └── инфоблок: Style (ссылка на страницу стиля, если стиль распознан), Age, Height,
-      Description, Price (зачёркнута, если продано), ссылка на YouTube-видео,
-      «← Back to catalog»
+      Description (markdown из CMS → HTML), Price (зачёркнута, если продано),
+      ссылка на YouTube-видео, «← Back to catalog»
 </div>
 <BonsaiContacts :contacts :title :url :sold />   ← блок «связаться» под карточкой
 <BonsaiShowcase linked :items="similar" />       ← «Similar Bonsai»: до 3 похожих доступных
@@ -214,6 +214,11 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
   внутри Nitro поверх `defineCachedFunction` (5 минут), до Contentful не доходит.
 - Цена для Schema.org парсится из строки регуляркой: первое число, запятая заменяется точкой.
   Если цена не распознана — `price: 0`. Валюта жёстко задана как `EUR`.
+- **Описание — markdown** (поддержка с 26.12.2026). `description` из CMS разбирает
+  `server/utils/markdown.ts`, поэтому блок Description выводится через `v-html`
+  (`bonsai.descriptionHtml`), а в `meta description`, OG/Twitter-теги и Product JSON-LD уходит
+  плоский `descriptionText` — иначе переносы строк и маркеры `•` попали бы в сниппет выдачи.
+  Стили markdown-блока живут здесь же, в `.bonsai-detail__value--markdown :deep(...)`.
 - `availability` — `InStock` / `OutOfStock` в зависимости от `sold`.
 - Ссылка на стиль появляется только если `getStyleSlugByTitle(bonsai.style)` нашёл соответствие;
   иначе стиль выводится простым `<div>`.

@@ -22,6 +22,15 @@ export interface NormalizedBonsai {
   createdAt?: string
 }
 
+// Карточка дерева для страницы /bonsai/:slug. description в CMS — markdown, поэтому
+// здесь появляются его производные: готовый HTML для вывода и плоский текст для
+// meta description и Product JSON-LD. В списке каталога их нет — общий payload 'bonsais'
+// кормит карточки, где описание не показывается, и расти из-за него не должен.
+export interface NormalizedBonsaiDetail extends NormalizedBonsai {
+  descriptionHtml?: string
+  descriptionText?: string
+}
+
 // Контакты: в CMS хранятся только «тип» и «значение», ссылки из них выводит
 // shared/utils/contact-link.ts.
 export interface NormalizedContact {

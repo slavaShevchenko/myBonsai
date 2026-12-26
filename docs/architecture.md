@@ -41,7 +41,7 @@ Contentful напрямую и не получает токены.
 
 | Файл | Content type | Кэш (`maxAge`) | Что возвращает |
 |---|---|---|---|
-| `bonsai.ts` | `bonsais` | 300 с (5 мин) | `NormalizedBonsai[]` + `fetchBonsaiBySlug(slug)` |
+| `bonsai.ts` | `bonsais` | 300 с (5 мин) | `NormalizedBonsai[]` + `fetchBonsaiBySlug(slug)` → `NormalizedBonsaiDetail` (с разобранным markdown описания) |
 | `bonsai-in-progress.ts` | `bonsaiInProgress` | 300 с (5 мин) | `NormalizedBonsaiInProgress[]` — 3 последних записи |
 | `article.ts` | `articles` | 300 с (5 мин) | `NormalizedArticle[]` + `fetchArticleBySlug(slug)` + `fetchArticleSummaries()` (без `text`, от новой к старой) |
 | `page.ts` | `mainPage` | 900 с (15 мин) | `{ id, text } \| null` |
@@ -49,6 +49,7 @@ Contentful напрямую и не получает токены.
 | `services.ts` | `services` | 900 с | `{ id, title, description, price?, imageUrl? }[]` |
 | `contacts.ts` | `contacts` | 900 с | `{ id, type, content }[]` |
 | `contentful.ts` | — | — | `useContentful()`, `useContentfulPreview()`, `normalizeImage()` |
+| `markdown.ts` | — | — | `renderMarkdown()`, `markdownToPlainText()` — markdown-it, только сервер |
 
 `useContentful()` — ленивый синглтон: клиент создаётся один раз на процесс и переиспользуется.
 `useContentfulPreview()` создаёт новый клиент каждый вызов и **нигде не используется**
@@ -90,6 +91,14 @@ Contentful напрямую и не получает токены.
 `/api/articles` отдаёт **не тот же объект**, что `/api/articles/:slug`: список собирается из
 `fetchArticleSummaries()` и не содержит `text`, иначе rich text всех статей уезжал бы в
 payload главной, где показываются три карточки.
+
+Так же расходятся `/api/bonsais` и `/api/bonsais/:slug`: список отдаёт `NormalizedBonsai`, где
+`description` — исходный markdown из CMS, а детальный эндпоинт — `NormalizedBonsaiDetail`
+с `descriptionHtml` (готовый HTML для вывода) и `descriptionText` (плоская строка для meta
+и JSON-LD). Разбирает markdown `server/utils/markdown.ts` на сервере, поэтому markdown-it не
+попадает в клиентский бандл, а общий payload каталога не растёт — карточкам описание не нужно.
+Делается это в `fetchBonsaiBySlug()`, то есть **вне** `defineCachedFunction`: в кэше лежит
+только сырой список, и смена правил разбора не требует его инвалидации.
 
 `/api/articles/by-style/:slug` — третий вариант ответа: те же `NormalizedArticleSummary`, но
 только подборка для одной страницы стиля (`fetchArticlesByStyle()`, не больше 6, свежие сверху).
@@ -153,7 +162,7 @@ payload главной, где показываются три карточки.
 | Файл | Назначение | Кто использует |
 |---|---|---|
 | `data/styles.ts` | 14 стилей бонсай + SEO-тексты + `allStylesData` + хелперы | сервер (sitemap), страницы, `StyleGuide`, `Breadcrumb` |
-| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedContact`, `NormalizedBonsaiInProgress`, `NormalizedArticleSummary`, `NormalizedArticle` | сервер и клиент |
+| `types/contentful.ts` | `NormalizedImage`, `NormalizedBonsai`, `NormalizedBonsaiDetail`, `NormalizedContact`, `NormalizedBonsaiInProgress`, `NormalizedArticleSummary`, `NormalizedArticle` | сервер и клиент |
 | `types/filter.ts` | `FilterItem { id, label, count }` | `useBonsaiFilters`, `SelectFilter`, `BonsaiCatalog` |
 | `utils/slugify.ts` | `slugify()`, `makeUniqueSlug()` | только сервер (`bonsai.ts`, `article.ts`) |
 | `utils/contentful-image.ts` | `contentfulImageUrl()` — параметры Contentful Images API | только клиент (компоненты, страницы) |

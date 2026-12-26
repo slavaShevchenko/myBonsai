@@ -1,7 +1,7 @@
-import type { NormalizedBonsai } from '#shared/types/contentful'
+import type { NormalizedBonsaiDetail } from '#shared/types/contentful'
 
 interface Response {
-  item: NormalizedBonsai
+  item: NormalizedBonsaiDetail
 }
 
 export function useBonsai(slug: string) {

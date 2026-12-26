@@ -71,9 +71,11 @@
             </div>
           </div>
 
-          <div v-if="bonsai.description" class="bonsai-detail__section bonsai-detail__section--description">
+          <div v-if="bonsai.descriptionHtml" class="bonsai-detail__section bonsai-detail__section--description">
             <div class="bonsai-detail__label">Description:</div>
-            <div class="bonsai-detail__value">{{ bonsai.description }}</div>
+            <!-- Описание в CMS — markdown: его разбирает server/utils/markdown.ts,
+                 сырой HTML парсер экранирует, так что v-html здесь безопасен. -->
+            <div class="bonsai-detail__value bonsai-detail__value--markdown" v-html="bonsai.descriptionHtml" />
           </div>
 
           <div v-if="bonsai.price" class="bonsai-detail__section bonsai-detail__section--price">
@@ -165,7 +167,9 @@ const styleSlug = computed(() =>
 const pageUrl = `${config.public.siteUrl}/bonsai/${slug}`
 const mainImage = tree.images[0]?.url
 const pageTitle = tree.title
-const pageDescription = tree.description ?? `Premium bonsai: ${tree.title}. ${tree.price ?? ''}`.trim()
+// В мета-описание и в разметку уходит плоский текст описания: markdown-маркеры, переносы
+// строк и маркеры списков Google показывает в сниппете как есть.
+const pageDescription = tree.descriptionText || `Premium bonsai: ${tree.title}. ${tree.price ?? ''}`.trim()
 
 const schemaPrice = computed(() => {
   if (!tree.price) return 0
@@ -200,7 +204,7 @@ useJsonld(() => ({
   '@type': 'Product',
   name: tree.title,
   image: tree.images.map((img) => img.url),
-  description: tree.description ?? '',
+  description: tree.descriptionText ?? '',
   brand: { '@type': 'Brand', name: 'My Bonsai' },
   offers: {
     '@type': 'Offer',
@@ -354,6 +358,132 @@ const popupImage = ref<string | null>(null)
 .bonsai-detail__value--link:hover {
   color: var(--accent-color, #BC002D);
   text-decoration: underline;
+}
+
+/* Описание — markdown из CMS: абзацы, списки, ссылки, цитаты, код, таблицы, картинки.
+   Отступы крайних блоков обнуляются, иначе они складываются с gap секции. */
+.bonsai-detail__value--markdown {
+  /* align-items: flex-start у .bonsai-detail__section--description сжимает блок
+     до содержимого, а спискам и таблицам нужна вся ширина колонки. */
+  align-self: stretch;
+}
+
+.bonsai-detail__value--markdown :deep(p),
+.bonsai-detail__value--markdown :deep(ul),
+.bonsai-detail__value--markdown :deep(ol),
+.bonsai-detail__value--markdown :deep(blockquote),
+.bonsai-detail__value--markdown :deep(pre),
+.bonsai-detail__value--markdown :deep(table) {
+  margin: 0 0 12px;
+}
+
+.bonsai-detail__value--markdown :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.bonsai-detail__value--markdown :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.bonsai-detail__value--markdown :deep(h1),
+.bonsai-detail__value--markdown :deep(h2),
+.bonsai-detail__value--markdown :deep(h3),
+.bonsai-detail__value--markdown :deep(h4),
+.bonsai-detail__value--markdown :deep(h5),
+.bonsai-detail__value--markdown :deep(h6) {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--primary-color, #111813);
+}
+
+.bonsai-detail__value--markdown :deep(strong) {
+  font-weight: 700;
+  color: var(--primary-color, #111813);
+}
+
+.bonsai-detail__value--markdown :deep(ul),
+.bonsai-detail__value--markdown :deep(ol) {
+  padding-left: 22px;
+}
+
+.bonsai-detail__value--markdown :deep(li) {
+  margin: 6px 0;
+}
+
+.bonsai-detail__value--markdown :deep(li::marker) {
+  color: var(--accent-color, #BC002D);
+}
+
+.bonsai-detail__value--markdown :deep(li > ul),
+.bonsai-detail__value--markdown :deep(li > ol) {
+  margin: 6px 0;
+}
+
+.bonsai-detail__value--markdown :deep(a) {
+  color: var(--link-color, #c46c64);
+  transition: color 0.3s ease;
+}
+
+.bonsai-detail__value--markdown :deep(a:hover) {
+  color: var(--accent-color, #BC002D);
+  text-decoration: underline;
+}
+
+.bonsai-detail__value--markdown :deep(blockquote) {
+  padding-left: 16px;
+  border-left: 3px solid var(--accent-color, #BC002D);
+  font-style: italic;
+}
+
+.bonsai-detail__value--markdown :deep(code) {
+  padding: 2px 6px;
+  border-radius: var(--border-radius-4);
+  background: rgba(17, 24, 19, 0.06);
+  font-size: 14px;
+}
+
+.bonsai-detail__value--markdown :deep(pre) {
+  padding: 12px 16px;
+  border-radius: var(--border-radius-8);
+  background: rgba(17, 24, 19, 0.06);
+  overflow-x: auto;
+}
+
+.bonsai-detail__value--markdown :deep(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.bonsai-detail__value--markdown :deep(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--border-radius-8);
+}
+
+.bonsai-detail__value--markdown :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bonsai-detail__value--markdown :deep(th),
+.bonsai-detail__value--markdown :deep(td) {
+  padding: 8px 12px;
+  border: 1px solid rgba(17, 24, 19, 0.12);
+  text-align: left;
+}
+
+.bonsai-detail__value--markdown :deep(th) {
+  font-weight: 700;
+  color: var(--primary-color, #111813);
+}
+
+.bonsai-detail__value--markdown :deep(hr) {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid rgba(17, 24, 19, 0.12);
 }
 
 .bonsai-detail__section--price .bonsai-detail__label {

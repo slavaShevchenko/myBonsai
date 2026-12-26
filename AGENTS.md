@@ -17,7 +17,7 @@ All editable content (trees, articles, homepage text, gallery, services, contact
 ## Stack
 
 Nuxt 4 (SSR, `srcDir: app/`) · Vue 3 · TypeScript · Pinia · Swiper · Contentful Delivery API ·
-Nitro server routes · deployed as a Node server (Vercel).
+markdown-it (server-side only) · Nitro server routes · deployed as a Node server (Vercel).
 
 ## Commands
 
@@ -56,8 +56,9 @@ Then smoke-test the built server (routes, sitemap, robots) — see
   already guarantees unique names), `vue/no-multiple-template-root` (a vue2-only rule),
   `@typescript-eslint/no-explicit-any` (downgraded to `warn` — the remaining `any`s sit on
   the Contentful boundary).
-- The remaining warnings are **known and accepted**: ~19 `no-explicit-any` plus one
-  `vue/no-v-html` for Contentful rich text. New warnings should be fixed, not added.
+- The remaining warnings are **known and accepted**: ~19 `no-explicit-any` plus two
+  `vue/no-v-html` — Contentful rich text in `RichText.vue` and the markdown tree description
+  in `bonsai/[slug].vue`. New warnings should be fixed, not added.
 - `nuxt typecheck` uses the generated tsconfigs, which enable `strict` **and
   `noUncheckedIndexedAccess`**. That means `arr[0]` is `T | undefined` — index access needs
   `?.` / `?? fallback`. This is the single most common typecheck failure in this repo.
@@ -150,6 +151,16 @@ docs/           Project documentation (Russian)
   and the article cover. Add `fit: 'crop'` only where a fixed box must not distort — article
   cards (`4/3`) and the article `og:image` (`1200×630` ≈ 1.91:1); tree photos stay uncropped
   (`object-fit: contain`) because a specimen must be shown whole.
+- **A tree's `description` is markdown, not plain text** (since 26.12.2026): editors write
+  paragraphs, `•`/`-` lists, bold and links into that Text field. `server/utils/markdown.ts`
+  (markdown-it with `html: false`, `breaks: true`, `linkify: true`) renders it **server-side**
+  inside `fetchBonsaiBySlug()` — markdown-it therefore never reaches the client bundle, and the
+  shared `/api/bonsais` payload keeps only the raw string (`NormalizedBonsaiDetail` carries the
+  derived `descriptionHtml` / `descriptionText`). The tree page outputs `descriptionHtml` through
+  `v-html`; **meta / OG / Twitter and the Product JSON-LD must use `descriptionText`**, the
+  flattened one-liner, never the raw markdown. Unicode bullets (`•`, `‣`, `·`, …) are rewritten to
+  `-` before parsing, otherwise they are not list markers and the whole block collapses into one
+  paragraph. Internal links stay in the same tab, external ones get `target="_blank" rel="noopener"`.
 - **A tree's `style` field must exactly match one of the 14 titles** in `shared/data/styles.ts`
   (case-insensitive). Anything else renders as plain text on the tree page and the tree
   silently disappears from all style pages.

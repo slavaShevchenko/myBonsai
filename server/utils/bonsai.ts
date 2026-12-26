@@ -1,5 +1,6 @@
-import type { NormalizedBonsai } from '#shared/types/contentful'
+import type { NormalizedBonsai, NormalizedBonsaiDetail } from '#shared/types/contentful'
 import { useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
+import { renderMarkdown, markdownToPlainText } from './markdown'
 import { makeUniqueSlug } from '#shared/utils/slugify'
 
 interface RawTag {
@@ -70,7 +71,17 @@ export const fetchBonsais = defineCachedFunction(fetchBonsaisRaw, {
   name: 'fetchBonsais',
 })
 
-export async function fetchBonsaiBySlug(slug: string): Promise<NormalizedBonsai | null> {
+// Описание — markdown, но разбирать его нужно только для страницы дерева: в списке
+// каталога поле не показывается, поэтому HTML и плоский текст добавляются здесь,
+// а не в normalizeBonsai (иначе они уехали бы в общий payload всех деревьев).
+export async function fetchBonsaiBySlug(slug: string): Promise<NormalizedBonsaiDetail | null> {
   const all = await fetchBonsais()
-  return all.find((item) => item.slug === slug) ?? null
+  const item = all.find((bonsai) => bonsai.slug === slug)
+  if (!item) return null
+
+  return {
+    ...item,
+    descriptionHtml: renderMarkdown(item.description),
+    descriptionText: markdownToPlainText(item.description),
+  }
 }

@@ -22,6 +22,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "contentful": "^11.12.9",
+    "markdown-it": "^15.2.1",
     "nuxt": "^4.5.2",
     "pinia": "^4.0.3",
     "swiper": "^14.1.0",

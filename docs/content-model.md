@@ -37,7 +37,7 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 |---|---|---|---|
 | `fields.title` | Symbol | `title` | **да** — записи без `title` отфильтровываются |
 | `fields.images` | Media (массив) | `images: {id, url}[]` | нет (карточка скроет блок изображения) |
-| `fields.description` | Text | `description` | нет |
+| `fields.description` | Text, **внутри markdown** | `description`; на странице дерева — ещё `descriptionHtml` и `descriptionText` | нет |
 | `fields.price` | Symbol | `price` (строка, напр. `€1,200`) | нет |
 | `fields.videoLink` | Symbol | `videoLink` (YouTube) | нет |
 | `fields.style` | Symbol | `style` (свободный текст!) | нет, но критично — см. ниже |
@@ -49,6 +49,30 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 | `sys.updatedAt` | — | `updatedAt` → `lastmod` в sitemap | — |
 
 **Поле `slug` в Contentful отсутствует.** Слаги вычисляются на сервере — см. раздел ниже.
+
+**`description` — обычное текстовое поле, в которое редакторы пишут markdown.** Поддержка
+добавлена 26.12.2026: до этого строка выводилась как есть, и абзацы с маркерами `•`
+схлопывались в сплошной текст. Разбирает её `server/utils/markdown.ts` (markdown-it) внутри
+`fetchBonsaiBySlug()`:
+
+- `descriptionHtml` — HTML для блока Description на `/bonsai/:slug`, выводится через `v-html`;
+- `descriptionText` — тот же текст одной плоской строкой, без синтаксиса, маркеров и переносов:
+  он уходит в `meta description`, `og:description`, `twitter:description` и в `description`
+  Product JSON-LD;
+- в списке `/api/bonsais` обоих полей нет — карточкам каталога описание не показывается,
+  а общий payload `bonsais` из-за них заметно вырос бы.
+
+Что настройки парсера значат для редактора:
+
+| Настройка | Эффект |
+|---|---|
+| `html: false` | сырой HTML экранируется и показывается текстом, а не выполняется |
+| `breaks: true` | одиночный Enter даёт перенос строки — два пробела в конце строки не нужны |
+| `linkify: true` | голый URL (`https://…`) сам становится ссылкой |
+| замена маркеров | `•`, `‣`, `◦`, `●`, `○`, `∙`, `·` в начале строки превращаются в `-`, иначе такой список не распознаётся и схлопывается в абзац |
+
+Ссылки: относительные и ведущие на `my-bonsai.eu` открываются в той же вкладке, внешние —
+в новой и с `rel="noopener"`; небезопасные протоколы (`javascript:`) ссылкой не становятся.
 
 **Поле `style` — свободный текст, а не ссылка на другую сущность.** Оно сопоставляется со
 списком 14 стилей из `shared/data/styles.ts` по нижнему регистру. Если редактор напишет
