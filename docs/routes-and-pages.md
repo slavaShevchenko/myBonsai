@@ -9,7 +9,7 @@
 | `/` | `pages/index.vue` | `useMainPage()` + `useBonsais()` (страница и `<StyleGuide>`) + `useBonsaiInProgress()` + `useArticles()` | `Buy Bonsai Trees in Ireland & Europe \| My Bonsai` | 500 |
 | `/bonsai` | `pages/bonsai/index.vue` | `useBonsais()` | `Bonsai Trees for Sale \| All Traditional Japanese Styles \| My Bonsai` | 500 |
 | `/bonsai/style/:slug` | `pages/bonsai/style/[slug].vue` | `shared/data/styles.ts` + `useBonsais()` + `useArticlesByStyle(slug)` | `{metaTitle без суффикса} \| My Bonsai` | 404 (неизвестный стиль), 500 (сбой API) |
-| `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` + `useContacts()` (блок «связаться») + `useBonsais()` через `useSimilarBonsais()` (блок «похожие») | `{название дерева} \| My Bonsai` | 404 |
+| `/bonsai/:slug` | `pages/bonsai/[slug].vue` | `useBonsai(slug)` + `useContacts()` (блок «связаться») + `useBonsais()` через `useSimilarBonsais()` (блок «похожие») | `{название} Bonsai — {возраст} Years, {высота} cm, {стиль} Style \| My Bonsai` | 404 |
 | `/articles` | `pages/articles/index.vue` | `useArticles()` | `Bonsai Articles, Care Guides & Growing Tips \| My Bonsai` | 500 (API), 404 (`?page=` вне диапазона) |
 | `/articles/:slug` | `pages/articles/[slug].vue` | `useArticle(slug)` + `useArticles()` (блок «Other Articles») | `{заголовок статьи} \| My Bonsai` | 404 |
 | `/services` | `pages/services.vue` | `useServices()` | `Bonsai Care & Maintenance Services \| My Bonsai` | 500 |
@@ -181,7 +181,7 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
 Самая насыщенная страница. Структура:
 
 ```
-<h1 class="main__header">{title} + <NavigationIcon :size="48"/></h1>
+<h1 class="main__header">{pageTitle} + <NavigationIcon :size="48"/></h1>
 <div class="bonsai-detail">
   ├── Swiper (Pagination + Navigation), слайды = bonsai.images
   │     клик по изображению → popupImage = img.url
@@ -212,6 +212,13 @@ SEO-заголовок формируется хитро: `metaTitle` в `styles
   **не** дедуплицирует `useFetch` по ключу внутри одного SSR-прохода, поэтому обработчик
   `/api/bonsais/[slug]` срабатывает дважды; второй вызов дешёвый — это локальный запрос
   внутри Nitro поверх `defineCachedFunction` (5 минут), до Contentful не доходит.
+- **H1 и `<title>` собираются из одной строки `pageTitle`**: `{title} Bonsai — {age} Years,
+  {height} cm, {style} Style` (например `Abies Nordmanniana Bonsai — 35 Years, 55 cm,
+  Shakkan Style`). Суффикс `| My Bonsai` в H1 не попадает — его добавляет `titleTemplate`.
+  `age`, `height` и `style` в CMS необязательные: отсутствующее значение выпадает, поэтому
+  `specs` и `pageTitle` собраны через `filter(Boolean)`. В JSON-LD (`Product.name`), в `alt`
+  у фото и в `<BonsaiContacts>` по-прежнему уходит сырое `tree.title` — там длинный
+  SEO-заголовок не нужен.
 - Цена для Schema.org парсится из строки регуляркой: первое число, запятая заменяется точкой.
   Если цена не распознана — `price: 0`. Валюта жёстко задана как `EUR`.
 - **Описание — markdown** (поддержка с 26.12.2026). `description` из CMS разбирает

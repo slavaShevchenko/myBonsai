@@ -17,7 +17,7 @@
     <div v-else>
       <h1 class="main__header">
         <div class="main__header-wrap">
-          {{ bonsai.title }}
+          {{ pageTitle }}
           <NavigationIcon :size="48" />
         </div>
       </h1>
@@ -166,7 +166,16 @@ const styleSlug = computed(() =>
 
 const pageUrl = `${config.public.siteUrl}/bonsai/${slug}`
 const mainImage = tree.images[0]?.url
-const pageTitle = tree.title
+// И H1, и <title> (через titleTemplate добавится "| My Bonsai") собираются по одной схеме:
+// "Abies Nordmanniana Bonsai — 35 Years, 55 cm, Shakkan Style". age, height и style в CMS
+// необязательные, поэтому отсутствующее значение просто выпадает из строки, а не оставляет
+// пустой хвост или лишнюю запятую.
+const specs = [
+  tree.age ? `${tree.age} ${tree.age === 1 ? 'Year' : 'Years'}` : '',
+  tree.height ? `${tree.height} cm` : '',
+  tree.style ? `${tree.style} Style` : '',
+].filter(Boolean)
+const pageTitle = [`${tree.title} Bonsai`, specs.join(', ')].filter(Boolean).join(' — ')
 // В мета-описание и в разметку уходит плоский текст описания: markdown-маркеры, переносы
 // строк и маркеры списков Google показывает в сниппете как есть.
 const pageDescription = tree.descriptionText || `Premium bonsai: ${tree.title}. ${tree.price ?? ''}`.trim()
