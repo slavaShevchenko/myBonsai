@@ -187,8 +187,8 @@ docs/           Project documentation (Russian)
   `useJsonld`), `articles/index.vue` (ItemList over the current pagination page, via a
   `useHead(() => …)` **getter** so it survives client-side `?page=` navigation),
   `articles/[slug].vue` (Article, via `useJsonld`), `useOrganizationJsonld` (Organization,
-  on `/`, `/contacts` **and every `/bonsai/[slug]`** — the tree page shows those same contacts
-  in its `<BonsaiContacts>` block, so the markup matches what is visible).
+  on `/`, `/contacts`, `/services` **and every `/bonsai/[slug]`** — those pages show the same
+  contacts in a `<BonsaiContacts>` block, so the markup matches what is visible).
   The homepage's **Latest Articles** block deliberately carries no `ItemList` — the list is
   already marked up on `/articles`, and one page-level ItemList (Latest Additions) is enough.
 - Every page hand-writes its full OG + Twitter + canonical block in `useHead`. There is no

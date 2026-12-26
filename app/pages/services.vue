@@ -29,6 +29,16 @@
           </div>
         </div>
       </div>
+
+      <BonsaiContacts
+        :contacts="contacts"
+        :title="pageTitle"
+        :url="pageUrl"
+        heading="Interested in a service?"
+        intro="Tell us what your bonsai needs — care and pruning, repotting, styling, garden design or delivery. We will advise on the approach and the price. Pick the channel that suits you:"
+        :message="`Hello! I would like to discuss a bonsai service. Could you advise on the options and price? ${pageUrl}`"
+        subject="Bonsai services enquiry"
+      />
     </div>
   </div>
 </template>
@@ -76,6 +86,16 @@ if (error.value) {
 }
 
 const services = computed(() => data.value?.items ?? [])
+
+// Контакты — из того же payload (ключ 'contacts'), что и на /contacts. Ошибку API
+// намеренно не пробрасываем: список услуг важнее блока «связаться», а при пустом массиве
+// <BonsaiContacts> не рендерится вовсе.
+const { data: contactsData } = await useContacts()
+const contacts = computed(() => contactsData.value?.items ?? [])
+
+// Вызов обязан стоять ПОСЛЕ await: useOrganizationJsonld сериализует значение один раз при
+// setup и дальше не реактивен. Разметка повторяет контакты, которые теперь видны на странице.
+useOrganizationJsonld(contacts)
 </script>
 
 <style scoped>

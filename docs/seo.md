@@ -203,18 +203,20 @@ Canonical есть на всех страницах и всегда указыв
 
 ### 5. `Organization` — `app/composables/useOrganizationJsonld.ts`
 
-Вызывается в трёх местах с разным результатом:
+Вызывается в четырёх местах с разным результатом:
 
 | Где | Аргумент | Что получается |
 |---|---|---|
 | `/` (`index.vue`) | нет | `name`, `url`, `logo`, `sameAs: []`, **без** `contactPoint` |
 | `/contacts` | `contacts` из CMS | + `contactPoint` (телефон и/или email) + `sameAs` (Instagram, WhatsApp) |
 | `/bonsai/:slug` | `contacts` из CMS | то же, что на `/contacts`: рядом с `Product` стоит полная Organization |
+| `/services` | `contacts` из CMS | то же, что на `/contacts` (добавлено 26.12.2026 вместе с блоком `<BonsaiContacts>`) |
 
 На карточке дерева Organization появилась 19.12.2026 вместе с блоком `<BonsaiContacts>`:
 страница открыто показывает телефон, email, WhatsApp и Instagram, и разметка обязана
 соответствовать тому, что на странице есть. Заодно `telephone` в `contactPoint`
-(`+353873395697`) совпал с href видимой кнопки `tel:+353873395697`.
+(`+353873395697`) совпал с href видимой кнопки `tel:+353873395697`. На `/services` тот же блок
+встал 26.12.2026 — и по тому же правилу страница получила полную Organization.
 
 ```jsonc
 {
@@ -239,8 +241,8 @@ href кнопки (закрыт пункт N7 в [`audit-status.md`](audit-statu
 
 ⚠️ Композабл вычисляет `jsonLd` как `computed`, но в `useHead` передаёт
 `innerHTML: JSON.stringify(jsonLd.value)` — то есть значение снимается один раз при setup.
-Реактивность теряется. На `/contacts` и на `/bonsai/:slug` это безопасно, потому что вызов
-идёт после `await useContacts()`. Если перенести вызов выше — в разметку попадёт пустой
+Реактивность теряется. На `/contacts`, `/bonsai/:slug` и `/services` это безопасно, потому что
+вызов идёт после `await useContacts()`. Если перенести вызов выше — в разметку попадёт пустой
 Organization.
 
 ### 6. `Article` — `app/pages/articles/[slug].vue` через `useJsonld()`

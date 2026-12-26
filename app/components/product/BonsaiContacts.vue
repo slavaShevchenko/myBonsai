@@ -1,12 +1,10 @@
 <template>
   <section v-if="actions.length" class="bonsai-contacts" aria-labelledby="bonsai-contacts-title">
     <h2 id="bonsai-contacts-title" class="bonsai-contacts__title">
-      {{ sold ? 'This bonsai is sold' : 'Interested in this bonsai?' }}
+      {{ headingText }}
     </h2>
     <p class="bonsai-contacts__text">
-      {{ sold
-        ? 'Looking for something similar? Tell us the style, size and budget you have in mind — we will help you find the right tree.'
-        : 'Ask us anything about this tree — availability, delivery across Ireland and Europe, or aftercare. Pick the channel that suits you:' }}
+      {{ introText }}
     </p>
 
     <ul class="bonsai-contacts__list">
@@ -36,6 +34,12 @@ const props = defineProps<{
   title: string
   url: string
   sold?: boolean
+  // Тексты по умолчанию — про конкретное дерево. Страница, где блок стоит не в карточке
+  // (услуги), переопределяет их своими строками: логика каналов и префилла остаётся здесь.
+  heading?: string
+  intro?: string
+  message?: string
+  subject?: string
 }>()
 
 // Порядок каналов задаём мы, а не записи в CMS: звонок и WhatsApp закрывают вопрос
@@ -61,16 +65,32 @@ const LABELS: Record<ContactChannel, string> = {
   text: 'Contact',
 }
 
-// Предзаполненное сообщение убирает первый шаг: в мессенджере и в письме уже есть
-// название дерева и ссылка на него, посетителю остаётся нажать «отправить».
-const message = computed(() =>
-  props.sold
-    ? `Hello! I saw that the bonsai "${props.title}" is sold. Could you help me find a similar one? ${props.url}`
-    : `Hello! I am interested in the bonsai "${props.title}". Is it still available? ${props.url}`
+const headingText = computed(
+  () => props.heading ?? (props.sold ? 'This bonsai is sold' : 'Interested in this bonsai?')
 )
 
-const subject = computed(() =>
-  props.sold ? `Looking for a bonsai similar to ${props.title}` : `Enquiry about ${props.title}`
+const introText = computed(
+  () =>
+    props.intro
+    ?? (props.sold
+      ? 'Looking for something similar? Tell us the style, size and budget you have in mind — we will help you find the right tree.'
+      : 'Ask us anything about this tree — availability, delivery across Ireland and Europe, or aftercare. Pick the channel that suits you:')
+)
+
+// Предзаполненное сообщение убирает первый шаг: в мессенджере и в письме уже есть
+// название дерева и ссылка на него, посетителю остаётся нажать «отправить».
+const messageText = computed(
+  () =>
+    props.message
+    ?? (props.sold
+      ? `Hello! I saw that the bonsai "${props.title}" is sold. Could you help me find a similar one? ${props.url}`
+      : `Hello! I am interested in the bonsai "${props.title}". Is it still available? ${props.url}`)
+)
+
+const subjectText = computed(
+  () =>
+    props.subject
+    ?? (props.sold ? `Looking for a bonsai similar to ${props.title}` : `Enquiry about ${props.title}`)
 )
 
 interface ContactAction {
@@ -84,10 +104,10 @@ interface ContactAction {
 
 function actionHref(channel: ContactChannel, href: string): string {
   if (channel === 'whatsapp') {
-    return `${href}?text=${encodeURIComponent(message.value)}`
+    return `${href}?text=${encodeURIComponent(messageText.value)}`
   }
   if (channel === 'email') {
-    const query = `subject=${encodeURIComponent(subject.value)}&body=${encodeURIComponent(message.value)}`
+    const query = `subject=${encodeURIComponent(subjectText.value)}&body=${encodeURIComponent(messageText.value)}`
     return `${href}?${query}`
   }
   return href
