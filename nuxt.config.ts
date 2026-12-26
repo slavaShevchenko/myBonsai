@@ -35,7 +35,7 @@ export default defineNuxtConfig({
         },
         {
           name: 'description',
-          content: 'Premium bonsai collection. Evergreen and deciduous specimens.',
+          content: 'Premium outdoor bonsai collection. Evergreen and deciduous specimens grown for Irish and European climates.',
         },
         {
           name: 'theme-color',

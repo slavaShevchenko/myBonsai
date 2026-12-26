@@ -37,10 +37,10 @@ useHead({
   meta: [
     {
       name: 'description',
-      content: 'Buy premium Japanese bonsai trees with delivery across Ireland and Europe. Discover indoor and outdoor bonsai, expert care and professional bonsai services.',
+      content: 'Buy outdoor bonsai trees with delivery across Ireland and Europe. Premium specimens grown for Irish and European climates, expert care and bonsai services.',
     },
     { property: 'og:title', content: 'Buy Bonsai Trees in Ireland & Europe' },
-    { property: 'og:description', content: 'Premium Japanese bonsai trees with delivery across Ireland and Europe. Indoor and outdoor specimens, expert care and professional services.' },
+    { property: 'og:description', content: 'Premium outdoor bonsai trees with delivery across Ireland and Europe. Hardy specimens grown for Irish and European climates, expert care and professional services.' },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: `${config.public.siteUrl}/` },
     { property: 'og:image', content: `${config.public.siteUrl}/header-desktop.webp` },
