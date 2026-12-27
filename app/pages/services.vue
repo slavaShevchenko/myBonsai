@@ -87,7 +87,9 @@ if (error.value) {
   throw createError({ statusCode: 500, statusMessage: 'Failed to load services' })
 }
 
-const services = computed(() => data.value?.items ?? [])
+const services = computed(() =>
+  [...(data.value?.items ?? [])].sort((a, b) => a.order - b.order)
+)
 
 // Контакты — из того же payload (ключ 'contacts'), что и на /contacts. Ошибку API
 // намеренно не пробрасываем: список услуг важнее блока «связаться», а при пустом массиве

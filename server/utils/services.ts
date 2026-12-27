@@ -8,6 +8,7 @@ interface NormalizedService {
   description: string
   price?: string
   imageUrl?: string
+  order: number
 }
 
 // Наружу уходит готовый HTML вместо исходника: единственный потребитель — страница
@@ -39,6 +40,7 @@ const fetchServicesRaw = async (): Promise<NormalizedService[]> => {
       description: fields.description ?? '',
       price: fields.price,
       imageUrl,
+      order: fields.order ?? 0,
     }
   })
 }

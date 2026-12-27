@@ -4,6 +4,7 @@ interface Service {
   descriptionHtml: string
   price?: string
   imageUrl?: string
+  order: number
 }
 
 interface Response {
