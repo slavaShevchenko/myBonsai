@@ -109,10 +109,10 @@ useOrganizationJsonld(contacts)
 }
 
 .services__grid-item {
-  display: flex;
-  gap: 16px;
-  background: var(--white-color);
+  max-width: 800px;
+  margin: 0 auto;
   padding: 16px;
+  background: var(--white-color);
   border-radius: var(--border-radius-16);
   box-shadow: 0 2px 10px var(--shadow-light);
 }
@@ -122,11 +122,8 @@ useOrganizationJsonld(contacts)
 }
 
 .services__item-image {
-  width: 50%;
-  max-width: 50%;
-  min-width: 50%;
-  aspect-ratio: 1.5 / 1;
   overflow: hidden;
+  margin-bottom: 16px;
   border-radius: var(--border-radius-8);
 }
 
