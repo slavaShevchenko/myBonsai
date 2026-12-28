@@ -17,7 +17,7 @@
         <p class="style-guide__card-description">{{ style.shortDescription }}</p>
         <div class="style-guide__card-footer">
           <span class="style-guide__card-count">
-            {{ style.count }} {{ style.count === 1 ? 'tree' : 'trees' }} available
+            {{ style.available }} available · {{ style.sold }} sold
           </span>
           <span class="style-guide__card-link">View →</span>
         </div>
@@ -38,18 +38,20 @@ const stylesWithCount = computed(() => {
   
   return styles
     .map((style) => {
-      const count = allBonsais.value.filter((bonsai) => {
+      const trees = allBonsais.value.filter((bonsai) => {
         if (!bonsai.style) return false
         return bonsai.style.trim().toLowerCase() === style.title.trim().toLowerCase()
-      }).length
+      })
+      const sold = trees.filter(tree => tree.sold).length
 
       return {
         ...style,
-        count,
+        available: trees.length - sold,
+        sold,
         shortDescription: getShortDescription(style.slug),
       }
     })
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.available - a.available || b.sold - a.sold)
 })
 
 function getShortDescription(slug: string): string {
