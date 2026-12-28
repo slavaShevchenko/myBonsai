@@ -2,7 +2,7 @@ import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt(
   {
-    ignores: ['.output/**', '.nuxt/**', 'dist/**', 'node_modules/**', 'public/**'],
+    ignores: ['.output/**', '.nuxt/**', 'dist/**', 'node_modules/**', 'public/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
   },
   {
     rules: {

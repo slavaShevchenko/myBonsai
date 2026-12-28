@@ -33,16 +33,34 @@ node .output/server/index.mjs   # same thing, PORT=<n> to change port
 node scripts/print-structure.mjs  # prints the source tree (max depth 3)
 ```
 
-**There is no test suite.** Verification before committing is:
+### Автоматические проверки
+
+Используй Node 24 (проверено на 24.18.0). На свежем клоне выполни `npm ci`, для
+браузерных тестов один раз установи Chromium командой `npx playwright install chromium`.
 
 ```bash
-npm run lint         # → "✖ N problems (0 errors, N warnings)" — warnings are expected, errors are not
-npm run typecheck    # → clean, exit 0
-npm run build        # → must finish with "✨ Build complete!"
+npm test                # Vitest, быстрый прогон без сборки
+npm run test:coverage   # V8 и пороги покрытия, отчёт coverage/index.html
+npm run test:check      # lint → typecheck → coverage → build → test:ssr
+npm run test:all        # test:check → test:e2e, также в GitHub Actions
 ```
 
-Then smoke-test the built server (routes, sitemap, robots) — see
-[`docs/operations.md`](docs/operations.md) for the exact curl script and the reference output.
+Перед коммитом запускай `npm run test:all`. При ограничениях среды запусти
+`npm run test:check` и явно укажи, какие браузерные проверки остались без прогона.
+Отдельные `test:ssr` и `test:e2e` используют уже собранный `.output/`. После изменений
+сначала пересобери проект. Проверка с настоящим Contentful описана в
+[docs/operations.md](docs/operations.md), там же план покрытия и диагностика.
+
+- `tests/unit/` проверяет логику, API и Vue. Новые автоимпорты Nuxt при необходимости
+  добавляй в `setup.mjs` или локально в нужном тесте. В Vitest кеш отключён.
+- `tests/ssr/` проверяет собранный Nitro без порта. При изменении маршрутов проверь
+  карту URL, редиректы и разметку до гидратации в `site.test.mjs`.
+- `tests/e2e/` проверяет клиентскую навигацию в Chromium. Порт 3197 должен быть свободен.
+  Не подключай тесты к работающему сайту и не отправляй сообщения через контакты.
+- `tests/cms.mjs` содержит вымышленные данные. Подмена SDK через `tests/register.mjs`
+  действует только в тестовом процессе. Не добавляй переключатели фикстур в продакшен.
+- Добавляй регрессионный тест к исправлениям. Пороги в `vitest.config.mjs` действуют
+  только на Vitest. Не исключай файлы для улучшения процентов.
 
 ### Lint/typecheck gotchas
 

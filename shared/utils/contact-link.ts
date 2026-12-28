@@ -48,7 +48,7 @@ export function contactHandle(channel: ContactChannel, content: string): string 
     return c.replace(/^@/, '').replace(/^https?:\/\/(?:www\.)?instagram\.com\//, '')
   }
   if (channel === 'whatsapp') {
-    return c.replace(/^@/, '').replace(/^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)/, '')
+    return c.replace(/^@/, '').replace(/^https?:\/\/(?:wa\.me\/?|api\.whatsapp\.com\/send\?phone=)/, '')
   }
   if (channel === 'facebook') {
     return c.replace(/^@/, '').replace(/^https?:\/\/(?:www\.)?facebook\.com\//, '')

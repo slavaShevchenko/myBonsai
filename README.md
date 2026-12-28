@@ -50,8 +50,10 @@ NUXT_PUBLIC_SITE_URL=https://my-bonsai.eu
 
 `npm run generate` не используется — сайт работает в SSR.
 
-**Тестов в проекте нет.** Доступные проверки — `lint`, `typecheck`, `build` плюс смоук-тест
-маршрутов (скрипт и эталонный вывод — в [`docs/operations.md`](docs/operations.md)).
+**Тесты** работают на вымышленных данных без ключей Contentful. Используй Node 24.
+Для быстрой проверки запусти `npm test`, для проверки со сборкой — `npm run test:check`.
+Для полного прогона один раз выполни `npx playwright install chromium`, затем
+`npm run test:all`. [План покрытия и диагностика](docs/operations.md#автоматические-тесты).
 
 Перед первым `npm run lint` на свежем клоне нужно один раз выполнить `npm run dev` или
 `npm run build`: конфигурация `eslint.config.mjs` импортируется из `.nuxt/`.

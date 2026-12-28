@@ -169,8 +169,10 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
   статей уезжал бы в payload главной, где показывается только три карточки.
 - **Привязка «статья → стиль» выводится из текста, в CMS её нет.** `normalizeArticle()`
   рекурсивно обходит rich text, берёт `data.uri` у узлов `hyperlink` (константа
-  `INLINES.HYPERLINK`, а не `BLOCKS` — ссылка является inline-узлом) и достаёт slug регуляркой
-  `/\/bonsai\/style\/([a-z0-9-]+)/i`, поэтому работают и относительные, и абсолютные URL.
+  `INLINES.HYPERLINK`, а не `BLOCKS` — ссылка является inline-узлом) и разбирает адрес через `new URL(uri, site)`.
+  С 28.12.2026 принимаются только ссылки с тем же origin, что у `public.siteUrl`,
+  и точным путём `/bonsai/style/<slug>`. Завершающий слеш, query и якорь допустимы.
+  Путь внутри query, чужой домен и дополнительные сегменты отбрасываются.
   Каждый slug сверяется со `stylesData`: битая или внешняя ссылка привязку не создаёт.
   Результат — поле `styles: string[]` на `NormalizedArticle`; в саммари его нет, пользуется им
   только `/api/articles/by-style/:slug` (подборка на страницах стилей). Побочный эффект:
@@ -258,7 +260,7 @@ Nuxt автоматически мапит `runtimeConfig` на переменн
 | `phone` / `tel` / `mobile` | `tel:` + все цифровые группы значения, слитые в одну строку, **со знаком `+`** (`+353873395697`) |
 | `mail` | `mailto:` + значение как есть |
 | `instagram` | `https://instagram.com/{username}` (из `@user` или полного URL) |
-| `whatsapp` / `wa` | `https://wa.me/{handle}` |
+| `whatsapp` / `wa` | `https://wa.me/{handle}` из номера, готовой ссылки `https://wa.me/35387` или `https://api.whatsapp.com/send?phone=35387`. После домена остаётся один слеш |
 | `facebook` | `https://facebook.com/{handle}` |
 | `web` / `site` / `social` | значение как есть, с добавлением `https://` при необходимости |
 | (fallback) содержит `@` | `mailto:` |

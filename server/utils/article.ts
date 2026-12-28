@@ -40,12 +40,21 @@ function truncate(text: string, maxLength: number): string {
 // Привязка «статья → стиль» берётся из самого текста: отдельного поля в Contentful для неё
 // нет, зато редактор и так ставит ссылки на страницы стилей. Работают и абсолютные, и
 // относительные URL. Slug сверяем со stylesData — битая или внешняя ссылка привязку не создаёт.
-const STYLE_LINK_PATTERN = /\/bonsai\/style\/([a-z0-9-]+)/i
+const STYLE_LINK_PATTERN = /^\/bonsai\/style\/([a-z0-9-]+)\/?$/i
 
 function styleSlugFromUri(uri: unknown): string | null {
   if (typeof uri !== 'string') return null
 
-  const slug = uri.match(STYLE_LINK_PATTERN)?.[1]?.toLowerCase()
+  const site = new URL(useRuntimeConfig().public.siteUrl)
+  let url: URL
+  try {
+    url = new URL(uri, site)
+  } catch {
+    return null
+  }
+  if (url.origin !== site.origin) return null
+
+  const slug = url.pathname.match(STYLE_LINK_PATTERN)?.[1]?.toLowerCase()
   return slug && getStyleBySlug(slug) ? slug : null
 }
 

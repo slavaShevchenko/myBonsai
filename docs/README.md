@@ -57,8 +57,10 @@ npm run lint       # ESLint: 0 errors, warning'и допустимы
 npm run typecheck  # vue-tsc: должно быть чисто
 ```
 
-**Тестов в проекте нет.** Доступные проверки — `lint`, `typecheck`, `build` плюс смоук-тест
-curl'ом (см. [`operations.md`](operations.md)).
+**Тесты** работают на вымышленных данных без ключей Contentful. Используй Node 24.
+Для быстрой проверки запусти `npm test`, для проверки со сборкой — `npm run test:check`.
+Для полного прогона один раз выполни `npx playwright install chromium`, затем
+`npm run test:all`. [План покрытия и диагностика](operations.md#автоматические-тесты).
 
 `eslint.config.mjs` импортируется из `.nuxt/`, поэтому на свежем клоне перед `npm run lint`
 нужно один раз выполнить `npm run dev` или `npm run build`.

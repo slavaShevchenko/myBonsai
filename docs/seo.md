@@ -451,4 +451,4 @@ Sitemap: https://my-bonsai.eu/main-sitemap.xml
 7. URL подхватится в sitemap автоматически, **только** если страница добавлена в
    `server/api/__sitemap__/urls.ts` — динамические сущности перечисляются там вручную.
 8. Обновить `public/llms.txt`.
-9. Проверить: `npm run build` → смоук-тест (см. [`operations.md`](operations.md)).
+9. Запустить `npm run test:check`. Сверить реальные адреса после изменений CMS по [инструкции](operations.md#смоук-тест-собранного-сервера).
