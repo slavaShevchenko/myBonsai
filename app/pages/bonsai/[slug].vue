@@ -309,6 +309,10 @@ onBeforeUnmount(() => observer?.disconnect())
   z-index: 2;
 }
 
+#tree-contacts {
+  scroll-margin-top: 16px;
+}
+
 .not-found {
   text-align: center;
 }
@@ -685,6 +689,11 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 @media (max-width: 767px) {
+  /* Оставляем место под плавающую кнопку меню. */
+  #tree-contacts {
+    scroll-margin-top: 80px;
+  }
+
   .bonsai-page:has(.mobile-enquiry) {
     padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }

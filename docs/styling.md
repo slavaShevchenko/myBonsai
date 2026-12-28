@@ -155,11 +155,16 @@ html, body {
 ### `.container` и `.content`
 
 ```css
-.container { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: hidden; }
-.content   { flex-grow: 1; padding: 40px 40px 0; position: relative; z-index: 10; overflow: hidden; }
+.container { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
+.content   { flex-grow: 1; padding: 40px 40px 0; position: relative; z-index: 10; overflow: clip; }
 ```
 
-`overflow: hidden` на `.content` (а не `overflow-x`) может обрезать выпадающие списки
+`clip` обрезает декор без создания вложенных областей прокрутки. С `hidden` при переходе
+к `#tree-contacts` браузер мог прокрутить сам блок `.content` и спрятать начало страницы
+под шапкой. Отступ якоря задан через `scroll-margin-top` (16 px, на мобильном 80 px
+с учётом кнопки меню). В E2E проверяются клик по All contacts и открытие прямой ссылки.
+
+`overflow: clip` на `.content` может обрезать выпадающие списки
 фильтров, если они упрутся в нижнюю границу контейнера. Сейчас `SelectFilter` открывается
 вниз и имеет собственный `overflow-y: auto` при высоте >300 px, так что проблема не
 проявляется, но при изменениях это место стоит проверить (пункт аудита 5.7 закрыт только

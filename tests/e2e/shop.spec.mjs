@@ -178,3 +178,27 @@ test('сброс несовместимых фильтров и переход �
   await expect(page.locator('.bonsai-card')).toHaveCount(7)
   await expect(page.locator('.bonsai-card__sold')).toHaveCount(0)
 })
+
+for (const width of [390, 1440]) {
+  test(`All contacts — прокрутка документа без сдвига содержимого при ширине ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const path = '/bonsai/juniper-media-pfitzeriana-aurea'
+    await open(page, path)
+    const details = page.locator('.bonsai-detail')
+    const offset = () => details.evaluate(el => el.getBoundingClientRect().top + window.scrollY)
+    const initial = await offset()
+    const check = async () => {
+      await expect(page.locator('.loading')).toBeHidden()
+      await expect(page.locator('#tree-contacts h2')).toBeInViewport({ ratio: 1 })
+      expect(await offset()).toBeCloseTo(initial, 0)
+      const box = await page.locator('#tree-contacts').boundingBox()
+      expect(box.y).toBeGreaterThanOrEqual(width < 768 ? 64 : 0)
+    }
+    await page.getByRole('link', { name: 'All contacts' }).click()
+    await expect(page).toHaveURL(path + '#tree-contacts')
+    await check()
+    await open(page, '/bonsai')
+    await open(page, path + '#tree-contacts')
+    await check()
+  })
+}
