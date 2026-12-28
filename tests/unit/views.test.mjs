@@ -461,3 +461,36 @@ test('основное действие — WhatsApp, запасные вари�
   await nextTick()
   expect(w.find('.enquiry-link').exists()).toBe(false)
 })
+
+test('панель появляется только после прокрутки предложения и скрывается в лайтбоксе', async () => {
+  let notify
+  const disconnect = vi.fn()
+  const original = window.IntersectionObserver
+  window.IntersectionObserver = class {
+    constructor(callback) { notify = callback }
+    observe() {}
+    disconnect = disconnect
+  }
+  try {
+    route.params.slug = 'pine'
+    const w = await view(Tree)
+    const scroll = async bottom => {
+      notify([{ boundingClientRect: { bottom } }])
+      await nextTick()
+    }
+    await scroll(1000)
+    expect(w.find('.mobile-enquiry').exists()).toBe(false)
+    await scroll(-1)
+    expect(w.get('.mobile-enquiry strong').text()).toBe('€100')
+    await w.get('.bonsai-detail__slider-image').trigger('click')
+    expect(w.find('.mobile-enquiry').exists()).toBe(false)
+    await w.get('.lightbox__close').trigger('click')
+    expect(w.find('.mobile-enquiry').exists()).toBe(true)
+    await scroll(80)
+    expect(w.find('.mobile-enquiry').exists()).toBe(false)
+    w.unmount()
+    expect(disconnect).toHaveBeenCalledOnce()
+  } finally {
+    window.IntersectionObserver = original
+  }
+})

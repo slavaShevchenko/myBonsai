@@ -23,7 +23,7 @@
       </h1>
 
       <div class="bonsai-detail">
-        <div class="bonsai-detail__offer">
+        <div ref="offer" class="bonsai-detail__offer">
           <div class="bonsai-detail__summary">
             <span v-if="bonsai.price" class="price-value" :class="{ 'price-value--sold': bonsai.sold }">{{ bonsai.price }}</span>
             <span v-else-if="!bonsai.sold">Price on request</span>
@@ -128,6 +128,19 @@
         title="Similar Bonsai"
         intro="Other available trees that come closest to this one — same species, style or foliage."
       />
+    </div>
+
+    <div v-if="primary && pastOffer && !popupImage" class="mobile-enquiry">
+      <strong>{{ tree.sold ? 'Sold' : tree.price || 'Available' }}</strong>
+      <a
+        class="enquiry-link"
+        :href="primary.href"
+        :target="primary.external ? '_blank' : undefined"
+        :rel="primary.external ? 'noopener' : undefined"
+      >
+        <ContactIcon :channel="primary.channel" :size="20" />
+        {{ primary.label }}
+      </a>
     </div>
 
     <ImageLightbox
@@ -263,6 +276,20 @@ useOrganizationJsonld(contacts)
 const { similar } = useSimilarBonsais(bonsai)
 
 const popupImage = ref<string | null>(null)
+const offer = ref<HTMLElement | null>(null)
+const pastOffer = ref(false)
+let observer: IntersectionObserver | undefined
+
+onMounted(() => {
+  if (!offer.value || !window.IntersectionObserver) return
+  observer = new IntersectionObserver(([entry]) => {
+    // Кнопка может находиться ниже экрана при первом открытии.
+    pastOffer.value = (entry?.boundingClientRect.bottom ?? 1) <= 0
+  })
+  observer.observe(offer.value)
+})
+
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <style scoped>
@@ -644,7 +671,39 @@ const popupImage = ref<string | null>(null)
   }
 }
 
+.mobile-enquiry {
+  display: none;
+}
+
 @media (max-width: 767px) {
+  .bonsai-page:has(.mobile-enquiry) {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-enquiry {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--white-color);
+    box-shadow: 0 -3px 16px rgba(0, 0, 0, 0.12);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-enquiry strong {
+    max-width: 35%;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-enquiry .enquiry-link {
+    flex: 1;
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+
   .bonsai-page .main__header {
     font-size: 25px;
     line-height: 1.2;
