@@ -155,7 +155,7 @@ const styleData = computed(() => getStyleBySlug(slug.value))
   <h1>{{ styleData.title }} Bonsai</h1>
   <p>{{ styleData.description }}</p>
 </div>
-<BonsaiCatalog ... :empty-message="`No ${styleData.title} bonsai found matching your filters`" />
+<BonsaiCatalog ... :style-title="styleData.title" :has-stock="hasStock" />
 <div class="style-articles">
   <ArticleShowcase :items="relatedArticles" :title="`Articles About ${styleData.title} Bonsai`" />
 </div>
@@ -171,7 +171,11 @@ const styleData = computed(() => getStyleBySlug(slug.value))
 `.style-articles`, а не класс на витрине: у `ArticleShowcase` собственный scoped `margin`,
 и победитель в споре двух одноклассовых селекторов зависел бы от порядка чанков.
 
-SEO-заголовок формируется хитро: `metaTitle` в `styles.ts` уже содержит `| My Bonsai`,
+Если доступных деревьев нет, остаются архив и статьи. Вместо предложения купить
+показываем переходы к контактам и доступным деревьям. Заголовок и описание становятся
+информационными. Временная фильтрация на SEO стиля не влияет.
+
+Если деревья доступны, `metaTitle` в `styles.ts` уже содержит `| My Bonsai`,
 а `titleTemplate` добавил бы его ещё раз, поэтому страница обрезает суффикс регуляркой:
 
 ```ts

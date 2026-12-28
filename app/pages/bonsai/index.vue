@@ -13,7 +13,7 @@
       :available-tags="availableTags"
       :available-styles="availableStyles"
       :availability-options="availabilityOptions"
-      empty-message="No bonsai found matching your filters"
+      :has-stock="allBonsais.some(tree => !tree.sold)"
     />
   </div>
 </template>

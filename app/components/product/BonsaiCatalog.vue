@@ -28,17 +28,33 @@
 
     <div v-if="pending" class="loader">Loading...</div>
 
-    <div v-else-if="filteredBonsais.length" class="bonsai__grid">
-      <BonsaiCard
-        v-for="bonsai in filteredBonsais"
-        :key="bonsai.id"
-        :bonsai="bonsai"
-      />
-    </div>
-
-    <div v-else class="empty">
-      {{ emptyMessage }}
-    </div>
+    <template v-else>
+      <div v-if="!filteredBonsais.length || !hasStock" class="empty" role="status">
+        <template v-if="hasStock">
+          <p>No trees match these filters. Try another type or availability.</p>
+          <button type="button" class="empty__action" @click="clearFilters">Clear filters</button>
+        </template>
+        <template v-else>
+          <p>
+            {{ styleTitle ? `No ${styleTitle} bonsai are available right now.` : 'No bonsai are available right now.' }}
+            <template v-if="filteredBonsais.length">You can still explore previously sold trees below.</template>
+          </p>
+          <NuxtLink class="empty__action" to="/contacts">
+            {{ styleTitle ? `Ask about ${styleTitle}` : 'Ask about upcoming trees' }}
+          </NuxtLink>
+        </template>
+        <NuxtLink v-if="styleTitle" class="empty__action" to="/bonsai?availability=available">
+          Browse available bonsai
+        </NuxtLink>
+      </div>
+      <div v-if="filteredBonsais.length" class="bonsai__grid">
+        <BonsaiCard
+          v-for="bonsai in filteredBonsais"
+          :key="bonsai.id"
+          :bonsai="bonsai"
+        />
+      </div>
+    </template>
   </div>
 </template>
 
@@ -55,14 +71,20 @@ defineProps<{
   selectedTagId: string | null
   selectedStyleId: string | null
   selectedAvailability: string | null
-  emptyMessage?: string
+  styleTitle?: string
+  hasStock: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   'update:selectedTagId': [value: string | null]
   'update:selectedStyleId': [value: string | null]
   'update:selectedAvailability': [value: string | null]
 }>()
+
+function clearFilters() {
+  emit('update:selectedTagId', null)
+  emit('update:selectedAvailability', null)
+}
 </script>
 
 <style scoped>
@@ -86,6 +108,30 @@ defineEmits<{
   padding: 60px 0;
   font-size: 18px;
   color: var(--text-muted, #666);
+}
+
+.empty {
+  margin-bottom: 24px;
+  background: #f3f6f2;
+  border-radius: 12px;
+  padding: 24px 12px;
+}
+
+.empty p {
+  margin: 0 0 12px;
+}
+
+.empty__action {
+  display: inline-block;
+  background: transparent;
+  border: none;
+  padding: 12px;
+  font: inherit;
+  font-weight: 600;
+  color: #205438;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
 
 @media (max-width: 1679px) {

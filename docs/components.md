@@ -353,14 +353,16 @@ HTML. «Read →» поэтому `<span>`, а не ссылка.
 | `selectedTagId` | `string \| null` |
 | `selectedStyleId` | `string \| null` |
 | `selectedAvailability` | `string \| null` |
-| `emptyMessage` | `string?` |
+| `styleTitle` | `string?` |
+| `hasStock` | `boolean` |
 
 **Emits:** `update:selectedTagId`, `update:selectedStyleId`, `update:selectedAvailability`.
 
 Используется через `v-model:selected-tag-id` и т.п.
 
 Состояния рендера: `pending` → «Loading...»; есть результаты → сетка `<BonsaiCard>`;
-пусто → текст `emptyMessage`.
+пусто → сброс фильтров при наличии товара или ссылка на контакты при отсутствии.
+Проданные деревья остаются в сетке.
 
 Сетка: 5 → 4 (≤1679) → 3 (≤1299) → 2 (≤991) → 1 (≤767) колонок, `gap: 24px`.
 На мобильном блок фильтров переключается с `flex` на `block`.

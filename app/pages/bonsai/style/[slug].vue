@@ -14,7 +14,8 @@
       :available-tags="availableTags"
       :available-styles="availableStyles"
       :availability-options="availabilityOptions"
-      :empty-message="`No ${styleData.title} bonsai found matching your filters`"
+      :style-title="styleData.title"
+      :has-stock="hasStock"
     />
 
     <div class="style-articles">
@@ -41,10 +42,26 @@ if (!styleData.value) {
   throw createError({ statusCode: 404, statusMessage: 'Style not found' })
 }
 
-const pageTitle = computed(() =>
-  (styleData.value?.metaTitle ?? '').replace(/\s*\|\s*My Bonsai$/, '')
+const { data, pending, error } = await useBonsais()
+
+if (error.value) {
+  throw createError({ statusCode: 500, statusMessage: 'Failed to load bonsai collection' })
+}
+
+const allBonsais = computed<NormalizedBonsai[]>(() => data.value?.items ?? [])
+
+// Остаток по стилю не зависит от временных фильтров посетителя.
+const hasStock = computed(() => allBonsais.value.some(tree =>
+  !tree.sold && tree.style?.trim().toLowerCase() === slug.value
+))
+const pageTitle = computed(() => hasStock.value
+  ? (styleData.value?.metaTitle ?? '').replace(/\s*\|\s*My Bonsai$/, '')
+  : `${styleData.value?.title} Bonsai Style`
 )
-const pageDescription = computed(() => styleData.value?.metaDescription ?? '')
+const pageDescription = computed(() => hasStock.value
+  ? styleData.value?.metaDescription ?? ''
+  : `Explore the ${styleData.value?.title} bonsai style and contact our grower in Ireland about future availability.`
+)
 const pageUrl = computed(() => `${config.public.siteUrl}/bonsai/style/${slug.value}`)
 
 useHead({
@@ -75,14 +92,6 @@ useHead({
     },
   ],
 })
-
-const { data, pending, error } = await useBonsais()
-
-if (error.value) {
-  throw createError({ statusCode: 500, statusMessage: 'Failed to load bonsai collection' })
-}
-
-const allBonsais = computed<NormalizedBonsai[]>(() => data.value?.items ?? [])
 
 const {
   selectedTagId,

@@ -166,3 +166,15 @@ test('тип и наличие сохраняются при перезагру�
   await expect(page).toHaveURL(filtered)
   await expect(page.locator('.bonsai-card')).toHaveCount(4)
 })
+
+test('сброс несовместимых фильтров и переход от пустого стиля к доступным', async ({ page }) => {
+  await open(page, '/bonsai/style/chokkan?tag=deciduous&availability=sold')
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(page).toHaveURL('/bonsai/style/chokkan')
+  await expect(page.locator('.bonsai-card')).toHaveCount(4)
+  await open(page, '/bonsai/style/kengai')
+  await expect(page).not.toHaveTitle(/for Sale/)
+  await page.getByText('Browse available bonsai').click()
+  await expect(page.locator('.bonsai-card')).toHaveCount(7)
+  await expect(page.locator('.bonsai-card__sold')).toHaveCount(0)
+})

@@ -509,3 +509,33 @@ test('ссылка возврата учитывает фильтры тольк
     window.history.replaceState(state, '')
   }
 })
+
+test('распроданный стиль сохраняет архив и не обещает продажу', async () => {
+  route.params.slug = 'chokkan'
+  const w = await view(Style)
+  expect(w.get('.empty').text()).toContain('previously sold')
+  expect(w.get('.empty a[href="/contacts"]').text()).toContain('Chokkan')
+  expect(w.get('.bonsai-card__sold').text()).toBe('SOLD')
+  expect(head.mock.calls[0][0].title.value).not.toContain('for Sale')
+  api.bonsais.items = []
+  await nextTick()
+  expect(w.get('.empty').text()).not.toContain('previously sold')
+  expect(w.find('.empty button').exists()).toBe(false)
+})
+
+test('пустые результаты — сброс фильтров без смены стиля', async () => {
+  route.params.slug = 'moyogi'
+  route.query = { tag: 'red-leaf', availability: 'sold' }
+  const w = await view(Style)
+  expect(w.get('.empty').text()).toContain('No trees match')
+  await w.get('.empty button').trigger('click')
+  expect(w.get('.bonsai-card__title').text()).toBe('Pine')
+  expect(push).not.toHaveBeenCalled()
+})
+
+test('пустой каталог предлагает связь без бесполезного сброса', async () => {
+  api.bonsais.items = []
+  const w = await view(Catalog)
+  expect(w.get('.empty a').attributes('href')).toBe('/contacts')
+  expect(w.find('.empty button').exists()).toBe(false)
+})
