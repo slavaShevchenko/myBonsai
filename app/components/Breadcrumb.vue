@@ -135,16 +135,16 @@ const breadcrumbJsonLd = computed(() => {
 })
 
 // Добавляем JSON-LD в <head> только когда есть данные
-useHead({
+useHead(() => ({
   script: breadcrumbJsonLd.value
     ? [
         {
           type: 'application/ld+json',
-          innerHTML: JSON.stringify(breadcrumbJsonLd.value),
+          textContent: JSON.stringify(breadcrumbJsonLd.value),
         },
       ]
     : [],
-})
+}))
 </script>
 
 <style scoped>

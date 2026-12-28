@@ -110,3 +110,17 @@ test('404 → возврат в каталог', async ({ page }) => {
   await expect(page.locator('.bonsai-card')).toHaveCount(9)
   await expect(page.locator('.loading')).toBeHidden()
 })
+
+test('JSON-LD следует за фильтрами и клиентской навигацией', async ({ page }) => {
+  const schema = type => page.locator('script[type="application/ld+json"]').evaluateAll(
+    (nodes, name) => nodes.map(n => JSON.parse(n.textContent)).find(s => s['@type'] === name), type
+  )
+  await open(page, '/bonsai')
+  await select(page, 'Availability', 'Available')
+  await expect.poll(async () => (await schema('ItemList'))?.numberOfItems).toBe(7)
+  await page.locator('.bonsai-card[href="/bonsai/cedrus"]').click()
+  await expect.poll(async () => (await schema('BreadcrumbList'))?.itemListElement.at(-1).name).toBe('Cedrus')
+  await page.locator('.breadcrumb a[href="/"]').click()
+  await expect(page).toHaveURL('/')
+  await expect.poll(() => schema('BreadcrumbList')).toBeUndefined()
+})

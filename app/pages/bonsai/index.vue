@@ -67,27 +67,20 @@ const {
 } = useBonsaiFilters(allBonsais)
 
 // ItemList JSON-LD — первые 50 бонсай из текущего отфильтрованного списка
-useHead({
-  script: [
-    {
-      type: 'application/ld+json',
-      innerHTML: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'ItemList',
-        name: 'Bonsai Collection',
-        description: allStylesData.description,
-        numberOfItems: filteredBonsais.value.length,
-        itemListElement: filteredBonsais.value.slice(0, 50).map((bonsai, index) => ({
-          '@type': 'ListItem',
-          position: index + 1,
-          name: bonsai.title,
-          url: `${baseUrl}/bonsai/${bonsai.slug}`,
-          image: bonsai.images[0]?.url || '',
-        })),
-      }),
-    },
-  ],
-})
+useJsonld(() => ({
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Bonsai Collection',
+  description: allStylesData.description,
+  numberOfItems: filteredBonsais.value.length,
+  itemListElement: filteredBonsais.value.slice(0, 50).map((bonsai, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: bonsai.title,
+    url: `${baseUrl}/bonsai/${bonsai.slug}`,
+    image: bonsai.images[0]?.url || '',
+  })),
+}))
 </script>
 
 <style scoped>

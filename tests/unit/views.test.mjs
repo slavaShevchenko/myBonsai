@@ -423,3 +423,24 @@ test('выпадающий список с устаревшим значение
   await w.setProps({ modelValue: null, allLabel: 'Reset' })
   expect(w.get('button').text()).toBe('Reset')
 })
+
+test('JSON-LD крошек следует за текущим маршрутом', async () => {
+  render(components.Breadcrumb)
+  expect(schema('BreadcrumbList')).toBeUndefined()
+  route.path = '/bonsai'
+  expect(schema('BreadcrumbList').itemListElement.at(-1).name).toBe('Bonsai Collection')
+  route.path = '/bonsai/pine'
+  route.meta.breadcrumbTitle = 'Pine'
+  expect(schema('BreadcrumbList').itemListElement.at(-1).name).toBe('Pine')
+  route.path = '/'
+  expect(schema('BreadcrumbList')).toBeUndefined()
+})
+
+test('ItemList соответствует отфильтрованным товарам', async () => {
+  const w = await view(Catalog)
+  expect(schema('ItemList').numberOfItems).toBe(2)
+  const filter = w.findAll('.select-filter')[2]
+  await filter.get('button').trigger('click')
+  await filter.findAll('.select-option')[1].trigger('click')
+  expect(schema('ItemList').itemListElement.map(i => i.name)).toEqual(['Pine'])
+})
