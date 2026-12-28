@@ -1,23 +1,37 @@
 # My Bonsai
 
-> My Bonsai (my-bonsai.eu) is a premium bonsai catalog and shop based in Ireland. We sell hand-cultivated Japanese bonsai trees with delivery across Ireland and Europe, and provide professional bonsai care services. Every tree is a one-of-a-kind specimen; sold trees stay in the catalog marked as SOLD.
+> My Bonsai is an Irish nursery and shop specialising in outdoor bonsai grown in Ireland in traditional Japanese styles. The nursery also offers bonsai care, garden design and delivery.
 
-## How to buy
+Each tree is a unique specimen. Several trees can share a species name, so use the individual tree page to identify the exact specimen, check availability and see its photos, age in years, height in centimetres and price in EUR. A tree marked SOLD is no longer available, even if a price is shown. Its page may suggest similar trees.
 
-- Browse the catalog or a style page, open a tree's page, then contact the shop via the contacts page (phone, email or social media) to purchase. Prices are in EUR.
+## Find a tree
 
-## Catalog and shop pages
+- [Available bonsai](https://my-bonsai.eu/bonsai?availability=available): Start here for trees currently for sale.
+- [Available evergreen bonsai](https://my-bonsai.eu/bonsai?availability=available&tag=evergreen): The collection has included junipers, mountain pine (Pinus mugo) and European yew (Taxus baccata).
+- [Available deciduous bonsai](https://my-bonsai.eu/bonsai?availability=available&tag=deciduous): Examples include larch (Larix), European beech (Fagus sylvatica) and Persian ironwood (Parrotia persica).
+- [Full catalogue](https://my-bonsai.eu/bonsai): Browse both available and sold specimens by foliage type, style and availability.
 
-- [Bonsai catalog](https://my-bonsai.eu/bonsai): All bonsai trees for sale, filterable by type (evergreen, deciduous), style and availability.
-- [Services](https://my-bonsai.eu/services): Professional bonsai care — pruning, repotting, styling and maintenance, with prices.
-- [Gallery](https://my-bonsai.eu/gallery): Photo gallery of our trees and projects.
-- [Contacts](https://my-bonsai.eu/contacts): Phone, email, location and social media for purchases and advice.
+## How to buy and arrange delivery
+
+Choose a tree and contact the grower from its page to confirm availability and arrange payment and delivery. There is no online checkout. For a sold tree, ask the grower about similar specimens.
+
+- [Contact the grower](https://my-bonsai.eu/contacts): WhatsApp, phone, email and Instagram. Include the tree page link and your delivery destination when asking for a quote.
+- [Delivery, collection and nursery services](https://my-bonsai.eu/services): Personal delivery by car is available by arrangement within Ireland only. The cost depends on distance. Collection is also possible. For shipping elsewhere in Europe, confirm the destination, cost and timing with the grower. Other services include pruning, wiring, repotting and outdoor bonsai garden design.
+- [Gallery](https://my-bonsai.eu/gallery): Photographs of trees and projects for inspiration.
+
+## Buying and care guides
+
+- [Buying bonsai in Ireland](https://my-bonsai.eu/articles/bonsai-in-ireland-where-to-find-and-buy-bonsai-trees)
+- [Buying bonsai in Europe](https://my-bonsai.eu/articles/where-to-buy-bonsai-in-europe-online-shops-nurseries-prices)
+- [Guide to 14 classic bonsai styles](https://my-bonsai.eu/articles/bonsai-styles-a-complete-guide-to-all-14-classic-styles-with-real-examples)
+- [Hakuro Nishiki willow care, pruning and styling](https://my-bonsai.eu/articles/hakuro-nishiki-bonsai-salix-integra-care-pruning-styling)
+- [All articles](https://my-bonsai.eu/articles): Browse species profiles, styling advice and buying guides.
 
 ## Bonsai styles
 
-Each style page explains the tradition and lists the trees currently available in that style:
+Each guide explains a style and shows matching specimens when available. Some guides have only sold examples or no trees listed.
 
-- [Moyogi — informal upright](https://my-bonsai.eu/bonsai/style/moyogi): Natural trunk with gentle curves, apex directly above the base.
+- [Moyogi— informal upright](https://my-bonsai.eu/bonsai/style/moyogi): Natural trunk with gentle curves, apex directly above the base.
 - [Chokkan — formal upright](https://my-bonsai.eu/bonsai/style/chokkan): Straight tapering trunk with symmetrical branching.
 - [Shakkan — slanted](https://my-bonsai.eu/bonsai/style/shakkan): Trunk leaning at 60–80 degrees, shaped by wind or slope.
 - [Sokan — twin trunk](https://my-bonsai.eu/bonsai/style/sokan): Two trunks from one root, traditionally parent and child.
@@ -32,13 +46,9 @@ Each style page explains the tradition and lists the trees currently available i
 - [Ishizuki — root-over-rock](https://my-bonsai.eu/bonsai/style/ishizuki): Roots gripping a rock, as in mountain crevices.
 - [Neagari — exposed roots](https://my-bonsai.eu/bonsai/style/neagari): Root system exposed above the soil line.
 
-## Articles
+## Machine-readable resources
 
-- [Articles](https://my-bonsai.eu/articles): Care guides and practical notes from the nursery — watering and feeding through the seasons, pruning and wiring, repotting and soil mixes, and how outdoor bonsai overwinter in Irish and European climates. Every article lives on its own page under `/articles/`; the list is paginated (`?page=2`).
-
-## Facts
-
-- Based in Ireland; delivery across Ireland and Europe.
-- Every tree is outdoor bonsai: hardy species grown for Irish and European climates that overwinter outside. The shop does not sell indoor or tropical bonsai.
-- Prices in EUR; each tree is unique and sold once.
-- Trees are hand-cultivated over many years; age and height are listed on every tree page.
+- [Catalogue JSON](https://my-bonsai.eu/api/bonsais): Each item represents one tree. Use items with `sold: false` for purchase enquiries. Append the exact, case-sensitive `slug` to `https://my-bonsai.eu/bonsai/` for the tree page.
+- [Services JSON](https://my-bonsai.eu/api/services): Service descriptions and pricing terms.
+- [Article index JSON](https://my-bonsai.eu/api/articles): Article summaries. Append each `slug` to `https://my-bonsai.eu/articles/` to read the full article.
+- [XML sitemap](https://my-bonsai.eu/main-sitemap.xml): Public page URLs, including sold trees.
