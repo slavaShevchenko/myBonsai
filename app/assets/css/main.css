@@ -225,6 +225,10 @@ html, body {
   .content {
     padding: 0 16px 0 16px;
   }
+  /* Футер находится за пределами карточки, поэтому резервируем место после него. */
+  .content:has(.mobile-enquiry) {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
   .content__left-img {
     display: none;
   }

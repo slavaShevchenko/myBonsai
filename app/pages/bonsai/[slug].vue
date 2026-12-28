@@ -694,10 +694,6 @@ onBeforeUnmount(() => observer?.disconnect())
     scroll-margin-top: 80px;
   }
 
-  .bonsai-page:has(.mobile-enquiry) {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
-  }
-
   .mobile-enquiry {
     position: fixed;
     inset: auto 0 0;
