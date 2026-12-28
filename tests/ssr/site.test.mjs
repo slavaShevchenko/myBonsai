@@ -200,3 +200,13 @@ test('API — карта URL, компактные списки и полные 
   assert.equal(sitemap[0].lastmod, '2026-03-04T00:00:00.000Z')
   assert.ok(sitemap.filter(i => i.loc.startsWith('/bonsai/style/')).every(i => !i.lastmod))
 })
+
+test('параметры каталога применяются до гидратации и не меняют canonical', async () => {
+  const { one, all, schema } = await page('/bonsai?availability=sold&tag=evergreen')
+  assert.equal(one('link[rel=canonical]').getAttribute('href'), site + '/bonsai')
+  assert.equal(one('.bonsai-card').getAttribute('href'), '/bonsai/cedrus-g2Jj')
+  assert.equal(schema('ItemList').numberOfItems, 1)
+  assert.equal(all('.bonsai-card__sold').length, 1)
+  const invalid = await page('/bonsai?availability=bogus&tag=unknown')
+  assert.equal(invalid.all('.bonsai-card').length, 9)
+})

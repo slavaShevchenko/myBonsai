@@ -20,12 +20,40 @@ export function useBonsaiFilters(
   options: UseBonsaiFiltersOptions = {}
 ) {
   const router = useRouter()
+  const route = useRoute()
 
   const fixedStyle = computed(() => normalizeStyle(toValue(options.fixedStyle)) || null)
 
   const selectedTagId = ref<string | null>(null)
   const selectedStyleId = ref<string | null>(fixedStyle.value)
   const selectedAvailability = ref<string | null>(null)
+
+  // Одинаковая начальная выборка в SSR и при возврате через историю браузера.
+  const fromQuery = computed(() => {
+    const { tag, availability } = route.query
+    return {
+      tag: typeof tag === 'string' && allBonsais.value.some(item => item.tags.includes(tag)) ? tag : null,
+      availability: availability === 'available' || availability === 'sold' ? availability : null,
+    }
+  })
+
+  watch(fromQuery, ({ tag, availability }) => {
+    selectedTagId.value = tag
+    selectedAvailability.value = availability
+  }, { immediate: true })
+
+  const filterQuery = () => ({
+    ...route.query,
+    tag: selectedTagId.value ?? undefined,
+    availability: selectedAvailability.value ?? undefined,
+  })
+
+  // Изменение двух фильтров за один такт (сброс) даёт одну запись URL.
+  watch([selectedTagId, selectedAvailability], ([tag, availability]) => {
+    if (tag === fromQuery.value.tag && availability === fromQuery.value.availability) return
+    if (selectedStyleId.value !== fixedStyle.value) return
+    router.replace({ path: route.path, query: filterQuery(), hash: route.hash })
+  })
 
   const matchesStyle = (item: NormalizedBonsai, styleId: string | null) =>
     !styleId || normalizeStyle(item.style) === styleId
@@ -131,17 +159,9 @@ export function useBonsaiFilters(
 
   // Навигация при смене стиля в селекте
   watch(selectedStyleId, (newStyleId) => {
-    if (fixedStyle.value) {
-      if (newStyleId === null) {
-        router.push('/bonsai')
-        return
-      }
-      if (newStyleId !== fixedStyle.value) {
-        router.push(`/bonsai/style/${newStyleId}`)
-      }
-    } else if (newStyleId) {
-      router.push(`/bonsai/style/${newStyleId}`)
-    }
+    if (newStyleId === fixedStyle.value) return
+    const path = newStyleId ? '/bonsai/style/' + newStyleId : '/bonsai'
+    router.push({ path, query: filterQuery() })
   })
 
   return {

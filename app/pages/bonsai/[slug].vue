@@ -108,7 +108,7 @@
             Watch video on youtube <span>→</span>
           </a>
 
-          <NuxtLink to="/bonsai" class="bonsai-detail__back">
+          <NuxtLink :to="catalogUrl" class="bonsai-detail__back">
             <span>←</span> Back to catalog
           </NuxtLink>
         </div>
@@ -274,6 +274,15 @@ useOrganizationJsonld(contacts)
 // Подборка «похожих» считается на клиенте и сервере из общего payload каталога
 // (ключ 'bonsais'), поэтому ни SSR, ни гидратация не делают новых запросов.
 const { similar } = useSimilarBonsais(bonsai)
+
+// При прямом входе нет предыдущей выборки. В SSR оставляем обычную ссылку.
+const catalogUrl = ref('/bonsai')
+onMounted(() => {
+  const back = window.history.state?.back
+  if (typeof back === 'string' && /^\/bonsai(?:\/style\/[a-z0-9-]+)?(?:\?|$)/i.test(back)) {
+    catalogUrl.value = back
+  }
+})
 
 const popupImage = ref<string | null>(null)
 const offer = ref<HTMLElement | null>(null)

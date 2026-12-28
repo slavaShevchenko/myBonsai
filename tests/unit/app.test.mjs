@@ -9,6 +9,8 @@ import { useOrganizationJsonld } from '~/composables/useOrganizationJsonld'
 import { useJsonld } from '~/composables/useJsonld'
 import loader from '~/plugins/loader.client'
 
+vi.stubGlobal('useRoute', () => ({ path: '/bonsai', query: {} }))
+
 const items = [
   { slug: 'a', title: 'Pínus Mugo', style: ' Moyogi ', tags: ['ever_green'], sold: true },
   { slug: 'b', title: 'Cedrus', style: 'Chokkan', tags: ['ever_green'] },
@@ -18,7 +20,7 @@ const items = [
 
 test('фасеты считают остальные фильтры, сортировка не меняет исходник', async () => {
   const push = vi.fn()
-  vi.stubGlobal('useRouter', () => ({ push }))
+  vi.stubGlobal('useRouter', () => ({ push, replace: vi.fn() }))
   const source = ref(items)
   const f = useBonsaiFilters(source)
   expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['b', 'c', 'd', 'a'])
@@ -34,13 +36,13 @@ test('фасеты считают остальные фильтры, сорти�
   expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['b'])
   f.selectedStyleId.value = 'moyogi'
   await nextTick()
-  expect(push).toHaveBeenCalledWith('/bonsai/style/moyogi')
+  expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/bonsai/style/moyogi' }))
   expect(f.filteredBonsais.value).toEqual([])
 })
 
 test('фиксированный стиль, смена маршрута и сброс', async () => {
   const push = vi.fn()
-  vi.stubGlobal('useRouter', () => ({ push }))
+  vi.stubGlobal('useRouter', () => ({ push, replace: vi.fn() }))
   const style = ref('Moyogi')
   const f = useBonsaiFilters(ref(items), { fixedStyle: style })
   expect(f.availableStyles.value).toHaveLength(14)
@@ -48,7 +50,7 @@ test('фиксированный стиль, смена маршрута и сб
   expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['c', 'a'])
   f.selectedStyleId.value = 'chokkan'
   await nextTick()
-  expect(push).toHaveBeenCalledWith('/bonsai/style/chokkan')
+  expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/bonsai/style/chokkan' }))
   style.value = 'Chokkan'
   await nextTick()
   expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['b'])
@@ -58,7 +60,7 @@ test('фиксированный стиль, смена маршрута и сб
   expect(push).toHaveBeenCalledTimes(1)
   f.selectedStyleId.value = null
   await nextTick()
-  expect(push).toHaveBeenLastCalledWith('/bonsai')
+  expect(push).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/bonsai' }))
 })
 
 test('похожие деревья — род, слова, стиль, тег, стабильные равенства, лимит', () => {
@@ -169,4 +171,26 @@ test('у организации нет пустых контактов и ссы
     expect(JSON.parse(script.innerHTML).sameAs).toEqual([])
     expect(JSON.parse(script.innerHTML)).not.toHaveProperty('contactPoint')
   }
+})
+
+test('фильтры читаются из URL, сохраняют остальные параметры и не зацикливаются', async () => {
+  const route = ref({ path: '/bonsai', hash: '#list', query: { tag: 'red-leaf', availability: 'available', src: 'x' } })
+  const replace = vi.fn()
+  const push = vi.fn()
+  vi.stubGlobal('useRoute', () => route.value)
+  vi.stubGlobal('useRouter', () => ({ replace, push }))
+  const f = useBonsaiFilters(ref(items))
+  expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['c', 'd'])
+  f.selectedAvailability.value = null
+  f.selectedTagId.value = null
+  await nextTick()
+  expect(replace).toHaveBeenCalledOnce()
+  expect(replace).toHaveBeenCalledWith({ path: '/bonsai', hash: '#list', query: { src: 'x' } })
+  route.value.query = { availability: 'sold', tag: 'ever_green' }
+  await nextTick()
+  expect(f.filteredBonsais.value.map(t => t.slug)).toEqual(['a'])
+  expect(replace).toHaveBeenCalledOnce()
+  route.value.query = { availability: ['available', 'sold'], tag: 'unknown' }
+  await nextTick()
+  expect(f.filteredBonsais.value).toHaveLength(4)
 })

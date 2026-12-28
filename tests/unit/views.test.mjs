@@ -59,7 +59,7 @@ beforeEach(() => {
   push = vi.fn()
   head = vi.fn()
   vi.stubGlobal('useRoute', () => route)
-  vi.stubGlobal('useRouter', () => ({ push }))
+  vi.stubGlobal('useRouter', () => ({ push, replace: vi.fn() }))
   vi.stubGlobal('useHead', head)
   vi.stubGlobal('definePageMeta', options => { meta = options })
   vi.stubGlobal('useFetch', url => ({
@@ -115,7 +115,7 @@ test('каталог — выбор, недоступные пункты, сбр
   expect(w.findAll('.bonsai-card')).toHaveLength(1)
   await open(style)
   await style.findAll('.select-option')[1].trigger('click')
-  expect(push).toHaveBeenCalledWith('/bonsai/style/chokkan')
+  expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/bonsai/style/chokkan' }))
 })
 
 test('стиль — синхронное обновление дерева и статей на том же экземпляре', async () => {
@@ -347,7 +347,7 @@ test('фильтры стиля — тип, наличие и сброс сти�
   }
   await style.get('button').trigger('click')
   await style.get('.select-option').trigger('click')
-  expect(push).toHaveBeenCalledWith('/bonsai')
+  expect(push).toHaveBeenCalledWith(expect.objectContaining({ path: '/bonsai' }))
 })
 
 test('ссылка в мобильном меню закрывает панель', async () => {
@@ -492,5 +492,20 @@ test('панель появляется только после прокрутк
     expect(disconnect).toHaveBeenCalledOnce()
   } finally {
     window.IntersectionObserver = original
+  }
+})
+
+test('ссылка возврата учитывает фильтры только предыдущей страницы каталога', async () => {
+  route.params.slug = 'pine'
+  const state = window.history.state
+  try {
+    for (const back of ['/bonsai/style/moyogi?availability=available', '/bonsai?tag=evergreen', '/bonsai/oak', 'https://other.example']) {
+      window.history.replaceState({ back }, '')
+      const w = await view(Tree)
+      expect(w.get('.bonsai-detail__back').attributes('href')).toBe(back.includes('?') ? back : '/bonsai')
+      w.unmount()
+    }
+  } finally {
+    window.history.replaceState(state, '')
   }
 })
