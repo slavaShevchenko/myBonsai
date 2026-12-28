@@ -1,5 +1,5 @@
 import type { NormalizedContact } from '#shared/types/contentful'
-import { useContentful } from './contentful'
+import { cleanContentfulFields, useContentful } from './contentful'
 
 const fetchContactsRaw = async (): Promise<NormalizedContact[]> => {
   const client = useContentful()
@@ -10,7 +10,7 @@ const fetchContactsRaw = async (): Promise<NormalizedContact[]> => {
   })
 
   return response.items.map((entry: any) => {
-    const fields = entry.fields ?? {}
+    const fields = cleanContentfulFields(entry.fields ?? {})
     return {
       id: entry.sys.id,
       type: fields.type ?? '',

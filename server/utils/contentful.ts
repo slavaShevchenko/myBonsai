@@ -1,3 +1,4 @@
+import { cleanText } from '#shared/utils/clean-text'
 import { createClient, type ContentfulClientApi, type Entry, type Asset } from 'contentful'
 
 let client: ContentfulClientApi<undefined> | null = null
@@ -23,6 +24,29 @@ export function useContentfulPreview() {
     environment: config.contentfulEnvironment || 'master',
     host: 'preview.contentful.com',
   })
+}
+
+// У SDK встречаются общие и циклические ссылки. Очищаем копию полей,
+// включая Rich Text и вложенные подписи, не затрагивая идентификаторы и адреса.
+export function cleanContentfulFields<T>(fields: T): T {
+  const seen = new WeakMap<object, unknown>()
+  function visit(value: unknown): unknown {
+    if (typeof value === 'string') return cleanText(value)
+    if (!value || typeof value !== 'object') return value
+    if (seen.has(value)) return seen.get(value)
+
+    const result = Array.isArray(value) ? [] : {}
+    seen.set(value, result)
+    for (const [key, child] of Object.entries(value)) {
+      const keep = ['sys', 'metadata', 'uri', 'url', 'videoLink'].includes(key)
+      Object.defineProperty(result, key, {
+        value: keep ? child : visit(child), enumerable: true, writable: true, configurable: true,
+      })
+    }
+    return result
+  }
+
+  return visit(fields) as T
 }
 
 // Унифицированная нормализация изображений из Contentful

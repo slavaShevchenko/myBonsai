@@ -1,4 +1,4 @@
-import { useContentful, normalizeImage, type RawImage } from './contentful'
+import { cleanContentfulFields, useContentful, normalizeImage, type RawImage } from './contentful'
 import { renderMarkdown } from './markdown'
 
 interface NormalizedService {
@@ -28,7 +28,7 @@ const fetchServicesRaw = async (): Promise<NormalizedService[]> => {
   const includes = ((response as any).includes?.Asset ?? []) as RawImage[]
 
   return response.items.map((entry: any) => {
-    const fields = entry.fields ?? {}
+    const fields = cleanContentfulFields(entry.fields ?? {})
 
     const imageUrl = fields.image
       ? normalizeImage(fields.image as RawImage, includes)?.url

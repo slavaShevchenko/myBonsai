@@ -1,7 +1,7 @@
 import type { NormalizedArticle, NormalizedArticleSummary } from '#shared/types/contentful'
 import type { Block, Document as RichTextDocument, Inline, Text } from '@contentful/rich-text-types'
 import { BLOCKS, INLINES } from '@contentful/rich-text-types'
-import { useContentful, normalizeImage, type RawImage, type Entry } from './contentful'
+import { cleanContentfulFields, useContentful, normalizeImage, type RawImage, type Entry } from './contentful'
 import { makeUniqueSlug } from '#shared/utils/slugify'
 import { getStyleBySlug } from '#shared/data/styles'
 
@@ -89,7 +89,7 @@ function asRichText(value: unknown): RichTextDocument | null {
 }
 
 function normalizeArticle(entry: Entry, includes: RawImage[]): Omit<NormalizedArticle, 'slug'> {
-  const fields = entry.fields ?? {}
+  const fields = cleanContentfulFields(entry.fields ?? {})
 
   const image = fields.image
     ? normalizeImage(fields.image as RawImage, includes)

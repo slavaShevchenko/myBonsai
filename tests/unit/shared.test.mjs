@@ -82,3 +82,11 @@ test('markdown — переносы, alt, ссылки и защита от HTML
   expect(renderMarkdown(null)).toBe('')
   expect(markdownToPlainText(' ')).toBe('')
 })
+
+test('невидимые символы в тексте, переносы, диакритика и эмодзи', async () => {
+  const { cleanText } = await import('#shared/utils/clean-text')
+  const original = 'Érable\t€120\n• дерево 👩🏽‍🌾 ❤️ 日本'
+  const result = cleanText('\ufeff' + original + '\u200b\u200c\u200d\u200f\u202b\u2062\ufe08')
+  expect(result).toBe(original)
+  expect(cleanText(result)).toBe(result)
+})

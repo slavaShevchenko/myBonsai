@@ -1,5 +1,5 @@
 import type { NormalizedBonsai, NormalizedBonsaiDetail } from '#shared/types/contentful'
-import { useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
+import { cleanContentfulFields, useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
 import { renderMarkdown, markdownToPlainText } from './markdown'
 import { makeUniqueSlug } from '#shared/utils/slugify'
 
@@ -10,7 +10,7 @@ interface RawTag {
 }
 
 function normalizeBonsai(entry: any, includes: RawImage[]): Omit<NormalizedBonsai, 'slug'> {
-  const fields = entry.fields ?? {}
+  const fields = cleanContentfulFields(entry.fields ?? {})
 
   const images = (fields.images ?? [])
     .map((image: RawImage) => normalizeImage(image, includes))

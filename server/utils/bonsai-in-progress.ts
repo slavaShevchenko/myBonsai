@@ -1,5 +1,5 @@
 import type { NormalizedBonsaiInProgress } from '#shared/types/contentful'
-import { useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
+import { cleanContentfulFields, useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
 
 const CONTENT_TYPE = 'bonsaiInProgress'
 
@@ -20,7 +20,7 @@ const fetchBonsaiInProgressRaw = async (): Promise<NormalizedBonsaiInProgress[]>
 
     return response.items
       .map((entry: any) => {
-        const fields = entry.fields ?? {}
+        const fields = cleanContentfulFields(entry.fields ?? {})
 
         const images = (fields.images ?? [])
           .map((image: RawImage) => normalizeImage(image, includes))

@@ -1,4 +1,4 @@
-import { useContentful } from './contentful'
+import { cleanContentfulFields, useContentful } from './contentful'
 
 interface NormalizedPage {
   id: string
@@ -18,7 +18,7 @@ const fetchMainPageRaw = async (): Promise<NormalizedPage | null> => {
   const entry = response.items[0] as any
   return {
     id: entry.sys.id,
-    text: entry.fields?.text ?? null,
+    text: cleanContentfulFields(entry.fields?.text ?? null),
   }
 }
 

@@ -1,4 +1,4 @@
-import { useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
+import { cleanContentfulFields, useContentful, normalizeImage, type RawImage, type AssetImage } from './contentful'
 
 interface NormalizedGalleryItem {
   id: string
@@ -17,7 +17,7 @@ const fetchGalleryRaw = async (): Promise<NormalizedGalleryItem[]> => {
   const includes = ((response as any).includes?.Asset ?? []) as RawImage[]
 
   return response.items.map((entry: any) => {
-    const fields = entry.fields ?? {}
+    const fields = cleanContentfulFields(entry.fields ?? {})
     const rawImages = (fields.image ?? []) as RawImage[]
 
     const images = rawImages

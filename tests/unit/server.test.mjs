@@ -147,3 +147,21 @@ test('sitemap — до пяти снимков, отсутствие вымыш�
   expect(urls.at(-1)).not.toHaveProperty('images')
   expect(urls.every(item => !item.lastmod)).toBe(true)
 })
+
+test('очистка полей CMS до разбора Markdown, Rich Text, SEO и фильтрации', async () => {
+  const doc = rich(text('Be\u200bech'), anchor('/bonsai/style/chokkan', 'Tr\u2064ee'))
+  const fields = { title: 'Bee\u2060ch', style: 'Mo\u200byogi', price: '1\ufe020 €',
+    description: '**B\u202ceech**', text: doc, type: 'Ph\u200bone', content: '35\ufeff3' }
+  getEntries.mockResolvedValue({ items: [entry('id', fields)] })
+  expect(await fetchBonsaiBySlug('beech')).toMatchObject({
+    title: 'Beech', style: 'Moyogi', price: '10 €', descriptionText: 'Beech',
+    descriptionHtml: '<p><strong>Beech</strong></p>',
+  })
+  expect((await fetchArticles())[0].text.content[0].content[1].content[0].value).toBe('Tree')
+  expect((await fetchMainPage()).text.content[0].content[0].value).toBe('Beech')
+  expect((await fetchGallery())[0].description).toBe('**Beech**')
+  expect((await fetchServices())[0].title).toBe('Beech')
+  expect((await fetchBonsaiInProgress())[0].title).toBe('Beech')
+  expect((await fetchContacts())[0]).toMatchObject({ type: 'Phone', content: '353' })
+  expect(fields.title).toBe('Bee\u2060ch')
+})
