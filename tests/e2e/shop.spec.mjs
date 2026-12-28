@@ -42,7 +42,7 @@ test('фильтр проданных и запрос похожего дере�
   await expect(page.locator('.bonsai-card')).toHaveCount(2)
   await page.locator('[href="/bonsai/cedrus-g2Jj"]').click()
   await expect(page.locator('.bonsai-contacts__title')).toHaveText('This bonsai is sold')
-  const wa = new URL(await page.locator('a[href^="https://wa.me/"]').getAttribute('href'))
+  const wa = new URL(await page.locator('.bonsai-contacts a[href^="https://wa.me/"]').getAttribute('href'))
   expect(wa.searchParams.get('text')).toContain('similar')
   expect(wa.searchParams.get('text')).toContain('/bonsai/cedrus-g2Jj')
 })

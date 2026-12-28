@@ -23,6 +23,26 @@
       </h1>
 
       <div class="bonsai-detail">
+        <div class="bonsai-detail__offer">
+          <div class="bonsai-detail__summary">
+            <span v-if="bonsai.price" class="price-value" :class="{ 'price-value--sold': bonsai.sold }">{{ bonsai.price }}</span>
+            <span v-else-if="!bonsai.sold">Price on request</span>
+            <span class="stock" :class="{ 'stock--sold': bonsai.sold }">{{ bonsai.sold ? 'Sold' : 'Available' }}</span>
+          </div>
+          <div v-if="primary" class="bonsai-detail__actions">
+            <a
+              class="enquiry-link"
+              :href="primary.href"
+              :target="primary.external ? '_blank' : undefined"
+              :rel="primary.external ? 'noopener' : undefined"
+            >
+              <ContactIcon :channel="primary.channel" :size="22" />
+              {{ primary.label }}
+            </a>
+            <a class="contact-options" href="#tree-contacts">All contacts</a>
+          </div>
+        </div>
+
         <div class="bonsai-detail__image">
           <Swiper
             v-if="bonsai.images.length"
@@ -78,11 +98,6 @@
             <div class="bonsai-detail__value bonsai-detail__value--markdown" v-html="bonsai.descriptionHtml" />
           </div>
 
-          <div v-if="bonsai.price" class="bonsai-detail__section bonsai-detail__section--price">
-            <div class="bonsai-detail__label">Price:</div>
-            <div class="bonsai-detail__value price-value" :class="{ 'price-value--sold' : bonsai.sold}">{{ bonsai.price }}</div>
-          </div>
-
           <a
             v-if="bonsai.videoLink"
             :href="bonsai.videoLink"
@@ -100,6 +115,7 @@
       </div>
 
       <BonsaiContacts
+        id="tree-contacts"
         :contacts="contacts"
         :title="bonsai.title"
         :url="pageUrl"
@@ -124,6 +140,7 @@
 
 <script setup lang="ts">
 import { contentfulImageUrl } from '#shared/utils/contentful-image'
+import { primaryContact } from '#shared/utils/enquiry'
 import { getStyleSlugByTitle } from '#shared/data/styles'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Pagination, Navigation } from 'swiper/modules'
@@ -235,6 +252,10 @@ useJsonld(() => ({
 const { data: contactsData } = await useContacts()
 const contacts = computed(() => contactsData.value?.items ?? [])
 
+const primary = computed(() => primaryContact(contacts.value, {
+  title: tree.title, url: pageUrl, sold: tree.sold,
+}))
+
 useOrganizationJsonld(contacts)
 
 // Подборка «похожих» считается на клиенте и сервере из общего payload каталога
@@ -273,11 +294,71 @@ const popupImage = ref<string | null>(null)
      пересчитывал их и растягивал колонку снова — лейаут уходил в предел браузера
      (33.5 млн px). С одним слайдом петля вырождается и не видна. */
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 32px;
+  grid-template-areas: "image offer" "image info";
+  grid-template-rows: auto 1fr;
+  gap: 20px 32px;
   background: var(--white-color, #fff);
   padding: 24px;
   border-radius: var(--border-radius-16, 16px);
   box-shadow: 0 2px 10px var(--shadow-light, rgba(0,0,0,0.1));
+}
+
+.bonsai-detail__image {
+  grid-area: image;
+  min-width: 0;
+}
+
+.bonsai-detail__offer {
+  grid-area: offer;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.bonsai-detail__summary,
+.bonsai-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.bonsai-detail__actions {
+  margin-top: 12px;
+}
+
+.stock {
+  font-size: 15px;
+  font-weight: 600;
+  color: #22623f;
+}
+
+.stock--sold {
+  color: var(--accent-color);
+}
+
+.enquiry-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #205438;
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+}
+
+.enquiry-link:hover {
+  background: #153c28;
+}
+
+.contact-options {
+  padding: 10px 0;
+  color: var(--primary-color);
+  text-underline-offset: 4px;
 }
 
 .bonsai-detail__slider {
@@ -316,6 +397,7 @@ const popupImage = ref<string | null>(null)
 }
 
 .bonsai-detail__info {
+  grid-area: info;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -338,10 +420,6 @@ const popupImage = ref<string | null>(null)
   flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
-}
-
-.bonsai-detail__section--price {
-  align-items: flex-end;
 }
 
 .bonsai-detail__label {
@@ -495,15 +573,7 @@ const popupImage = ref<string | null>(null)
   border-top: 1px solid rgba(17, 24, 19, 0.12);
 }
 
-.bonsai-detail__section--price .bonsai-detail__label {
-  margin-bottom: 1px;
-}
-.bonsai-detail__section--price .bonsai-detail__label,
-.bonsai-detail__section--price .bonsai-detail__value {
-  line-height: 1;
-}
-
-.bonsai-detail__value.price-value {
+.price-value {
   font-size: 24px;
   font-weight: 700;
   color: var(--accent-color);
@@ -559,9 +629,9 @@ const popupImage = ref<string | null>(null)
   background: var(--accent-color, #BC002D);
 }
 
-.bonsai-detail__value.price-value.price-value--sold {
+.price-value.price-value--sold {
   text-decoration: line-through;
-  color: var(--text-sold);
+  color: var(--text-muted);
 }
 
 @media (max-width: 1199px) {
@@ -570,7 +640,20 @@ const popupImage = ref<string | null>(null)
     padding: 16px;
   }
   .bonsai-detail__image {
-    margin-bottom: 40px;
+    margin: 16px 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .bonsai-page .main__header {
+    font-size: 25px;
+    line-height: 1.2;
+    margin-bottom: 16px;
+  }
+
+  .bonsai-detail__actions {
+    gap: 4px 12px;
+    font-size: 14px;
   }
 }
 </style>

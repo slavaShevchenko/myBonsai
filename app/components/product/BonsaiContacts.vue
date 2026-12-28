@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { enquiryHref } from '#shared/utils/enquiry'
 import type { NormalizedContact } from '#shared/types/contentful'
 import type { ContactChannel } from '#shared/utils/contact-link'
 import { contactChannel, contactHandle, contactHref, contactPhone } from '#shared/utils/contact-link'
@@ -77,22 +78,6 @@ const introText = computed(
       : 'Ask us anything about this tree — availability, delivery across Ireland and Europe, or aftercare. Pick the channel that suits you:')
 )
 
-// Предзаполненное сообщение убирает первый шаг: в мессенджере и в письме уже есть
-// название дерева и ссылка на него, посетителю остаётся нажать «отправить».
-const messageText = computed(
-  () =>
-    props.message
-    ?? (props.sold
-      ? `Hello! I saw that the bonsai "${props.title}" is sold. Could you help me find a similar one? ${props.url}`
-      : `Hello! I am interested in the bonsai "${props.title}". Is it still available? ${props.url}`)
-)
-
-const subjectText = computed(
-  () =>
-    props.subject
-    ?? (props.sold ? `Looking for a bonsai similar to ${props.title}` : `Enquiry about ${props.title}`)
-)
-
 interface ContactAction {
   id: string
   channel: ContactChannel
@@ -100,17 +85,6 @@ interface ContactAction {
   value: string
   href: string
   isExternal: boolean
-}
-
-function actionHref(channel: ContactChannel, href: string): string {
-  if (channel === 'whatsapp') {
-    return `${href}?text=${encodeURIComponent(messageText.value)}`
-  }
-  if (channel === 'email') {
-    const query = `subject=${encodeURIComponent(subjectText.value)}&body=${encodeURIComponent(messageText.value)}`
-    return `${href}?${query}`
-  }
-  return href
 }
 
 function actionValue(channel: ContactChannel, content: string): string {
@@ -132,7 +106,7 @@ const actions = computed<ContactAction[]>(() => {
       channel,
       label: LABELS[channel],
       value: actionValue(channel, contact.content),
-      href: actionHref(channel, href),
+      href: enquiryHref(channel, href, props),
       isExternal: href.startsWith('http://') || href.startsWith('https://'),
     })
   }

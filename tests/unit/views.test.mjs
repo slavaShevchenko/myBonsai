@@ -444,3 +444,20 @@ test('ItemList соответствует отфильтрованным тов�
   await filter.findAll('.select-option')[1].trigger('click')
   expect(schema('ItemList').itemListElement.map(i => i.name)).toEqual(['Pine'])
 })
+
+test('основное действие — WhatsApp, запасные варианты и пустые контакты', async () => {
+  route.params.slug = 'pine'
+  const w = await view(Tree)
+  const primary = () => w.get('.enquiry-link')
+  expect(primary().text()).toContain('Ask on WhatsApp')
+  expect(primary().attributes('href')).toBe(w.get('.bonsai-contacts [href^="https://wa.me/"]').attributes('href'))
+  api.contacts.items = [{ type: 'WhatsApp', content: '', id: 'wa' }, ...api.contacts.items.slice(0, 2)]
+  await nextTick()
+  expect(primary().attributes('href')).toContain('mailto:shop@example.org')
+  api.contacts.items = api.contacts.items.slice(-1)
+  await nextTick()
+  expect(primary().attributes('href')).toBe('tel:+35387')
+  api.contacts.items = []
+  await nextTick()
+  expect(w.find('.enquiry-link').exists()).toBe(false)
+})
